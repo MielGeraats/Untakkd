@@ -235,6 +235,7 @@ export function computeBadges(stats: UserStats): Badge[] {
 const SPECIAL: Record<string, Pick<Badge, 'emoji' | 'name' | 'desc'>> = {
   maker: { emoji: '👑', name: 'De Grote Baas', desc: 'Heeft deze app gebouwd in plaats van te studeren. Bugs? Zijn features.' },
   ringbaap1: { emoji: '💍', name: 'The One Ringbaap to Rule Them All', desc: 'Was erbij toen de allereerste Ringbaap op Untakkd werd ingecheckt. My precious.' },
+  wonka: { emoji: '🧙‍♀️', name: 'Willie Wonka', desc: 'Heeft het gouden ticket gevonden. Welkom in een wereld van pure imagination (en pure wiet).' },
   og: { emoji: '🦖', name: 'OG Alpha-blower', desc: 'Een van de eerste 5. Was erbij toen Untakkd nog aan elkaar hing van plakband en vloeitjes.' },
 }
 
