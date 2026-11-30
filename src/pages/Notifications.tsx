@@ -5,6 +5,7 @@ import { BugNote } from '../components/BugNote'
 import { Empty, Spinner } from '../components/Spinner'
 import { useAuth, useMe } from '../lib/auth'
 import { myBadges, recordBadges } from '../lib/badgeEvents'
+import { RSVP, whenLabel } from '../lib/agenda'
 import { fetchNotifications, type Notification } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import { timeAgo } from '../lib/time'
@@ -13,7 +14,7 @@ import { timeAgo } from '../lib/time'
 const JOIN_WINDOW = 12 * 3600_000
 
 const ICON: Record<Notification['kind'], string> = {
-  badge: '🏅', tag: '🏷️', like: '🔥', comment: '💬', join: '🔄', request: '👋', friends: '🤝', accepted: '🤝',
+  invite: '📩', rsvp: '📅', badge: '🏅', tag: '🏷️', like: '🔥', comment: '💬', join: '🔄', request: '👋', friends: '🤝', accepted: '🤝',
 }
 
 export function Notifications() {
@@ -70,9 +71,11 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
     request: <>{who} wil je maatje worden</>,
     friends: <>{who} en jij zijn nu maten</>,
     accepted: <>{who} heeft je verzoek geaccepteerd</>,
+    invite: <>{who} nodigt je uit: <b className="text-leaf-700">{n.event?.title}</b>{n.event && <> · {whenLabel(n.event)}</>}</>,
+    rsvp: <>{who} {n.rsvp === 'going' ? 'is erbij' : n.rsvp === 'maybe' ? 'twijfelt nog' : 'kan niet'} bij <b className="text-leaf-700">{n.event?.title}</b>{n.event && <> · {whenLabel(n.event)}</>}</>,
     badge: <>🏅 Badge verdiend: <b>{n.badge?.emoji} {n.badge?.name}</b>{(n.badge?.level ?? 1) > 1 && <> · <b className="text-leaf-700">Lvl {n.badge?.level}</b></>}</>,
   }
-  const href = n.checkinId ? `/checkin/${n.checkinId}` : n.kind === 'request' ? '/friends' : `/u/${n.actor.username}`
+  const href = n.event ? `/agenda/${n.event.id}` : n.checkinId ? `/checkin/${n.checkinId}` : n.kind === 'request' ? '/friends' : `/u/${n.actor.username}`
   const c = n.checkin
   // You're in this rotation: it's yours (join), they joined yours, or you checked in to theirs.
   const inRotation = n.kind === 'join' || Boolean(n.joinedYours) || Boolean(c?.session_mates?.some((p) => p.id === meId))
@@ -85,7 +88,7 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
       <div className="flex gap-3">
         <Link to={`/u/${n.actor.username}`} className="relative shrink-0">
           <Avatar profile={n.actor} />
-          <span className="absolute -bottom-1 -right-1 text-sm">{rotation ? '🔄' : ICON[n.kind]}</span>
+          <span className="absolute -bottom-1 -right-1 text-sm">{rotation ? '🔄' : n.kind === 'rsvp' ? RSVP[n.rsvp ?? 'going'].emoji : ICON[n.kind]}</span>
           {rotation && inRotation && (
             <span aria-label="Ingecheckt" className="absolute -right-2 -top-1 flex size-5 items-center justify-center rounded-full bg-leaf-600 text-[11px] font-black text-white ring-2 ring-white">✓</span>
           )}

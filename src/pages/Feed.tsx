@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckinCard } from '../components/CheckinCard'
 import { ErrorBox } from '../components/BugNote'
+import { EventCard } from '../components/EventCard'
 import { InstallHint } from '../components/InstallHint'
+import { fetchEvents, myInvite, type AgendaEvent } from '../lib/agenda'
 import { Empty, Spinner } from '../components/Spinner'
 import { useMe } from '../lib/auth'
 import { canSeeBaapring } from '../lib/baapring'
@@ -37,6 +39,7 @@ export function Feed() {
   return (
     <div>
       <InstallHint />
+      <UpcomingPlans meId={me.id} />
       {canSeeBaapring(me) && <Link to="/baapring" className="card mb-4 flex items-center gap-3 border-amber-300 bg-gradient-to-r from-amber-50 to-white p-4 hover:bg-white">
         <span className="text-3xl">💍</span>
         <span className="flex-1">
@@ -73,5 +76,28 @@ export function Feed() {
         </div>
       )}
     </div>
+  )
+}
+
+/** Plans for the coming week: open invites first, so you can answer right from the feed. */
+function UpcomingPlans({ meId }: { meId: string }) {
+  const [events, setEvents] = useState<AgendaEvent[]>([])
+  const load = useCallback(() => fetchEvents().then(setEvents).catch(() => setEvents([])), [])
+  useEffect(() => { load() }, [load])
+
+  const week = Date.now() + 7 * 86_400_000
+  const soon = events
+    .filter((e) => new Date(e.starts_at).getTime() < week && myInvite(e, meId)?.status !== 'declined')
+    .sort((a, b) => Number(myInvite(b, meId)?.status === 'invited') - Number(myInvite(a, meId)?.status === 'invited'))
+    .slice(0, 3)
+  if (!soon.length) return null
+  return (
+    <section className="mb-4 space-y-2">
+      <div className="flex items-center justify-between">
+        <h2 className="font-black">📅 Binnenkort</h2>
+        <Link to="/agenda" className="text-sm font-bold text-leaf-700">Hele agenda →</Link>
+      </div>
+      {soon.map((e) => <EventCard key={e.id} e={e} meId={meId} onChange={load} />)}
+    </section>
   )
 }

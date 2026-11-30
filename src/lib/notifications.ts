@@ -2,7 +2,7 @@ import { CHECKIN_SELECT, normalizeCheckin, sessionKey, withSessions } from './qu
 import { supabase } from './supabase'
 import type { Checkin, Profile } from './types'
 
-export type NotificationKind = 'tag' | 'like' | 'comment' | 'join' | 'request' | 'friends' | 'accepted' | 'badge'
+export type NotificationKind = 'tag' | 'like' | 'comment' | 'join' | 'request' | 'friends' | 'accepted' | 'badge' | 'invite' | 'rsvp'
 
 export type Notification = {
   key: string
@@ -19,6 +19,9 @@ export type Notification = {
   /** tag + they joined your rotation with that same check-in: shown as one notification */
   joinedYours?: boolean
   badge?: { emoji: string; name: string; level: number }
+  /** agenda: the plan, and for rsvp the answer */
+  event?: { id: number; title: string; starts_at: string; has_time: boolean }
+  rsvp?: 'going' | 'maybe' | 'declined'
 }
 
 const LIMIT = 40
@@ -96,13 +99,27 @@ export async function fetchNotifications(me: string, meProfile: Profile): Promis
   for (const b of (badges ?? []) as Row[]) {
     out.push({ key: `badge-${b.id}`, kind: 'badge', at: b.created_at, actor: meProfile, badge: { emoji: b.emoji, name: b.name, level: b.level } })
   }
+  // Agenda: invitations to you, and answers to your plans
+  const [invites, rsvps] = await Promise.all([
+    supabase.from('event_invites').select('created_at, event:events!inner(id, title, starts_at, has_time, host_id, host:profiles!events_host_id_fkey(*))')
+      .eq('user_id', me).neq('event.host_id', me).order('created_at', { ascending: false }).limit(LIMIT),
+    supabase.from('event_invites').select('responded_at, status, user_id, profile:profiles(*), event:events!inner(id, title, starts_at, has_time, host_id)')
+      .eq('event.host_id', me).neq('user_id', me).neq('status', 'invited').not('responded_at', 'is', null)
+      .order('responded_at', { ascending: false }).limit(LIMIT),
+  ])
+  for (const i of (invites.data ?? []) as Row[]) {
+    if (i.event?.host) out.push({ key: `invite-${i.event.id}`, kind: 'invite', at: i.created_at, actor: i.event.host, event: i.event })
+  }
+  for (const r of (rsvps.data ?? []) as Row[]) {
+    if (r.profile) out.push({ key: `rsvp-${r.event.id}-${r.user_id}`, kind: 'rsvp', at: r.responded_at, actor: r.profile, event: r.event, rsvp: r.status })
+  }
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
 }
 
 /** How many notifications arrived since `since` (for the red counter on the bell). */
 export async function countNew(me: string, since: string): Promise<number> {
   const head = { count: 'exact' as const, head: true }
-  const [tags, likes, comments, requests, mine, badges] = await Promise.all([
+  const [tags, likes, comments, requests, mine, badges, invites, rsvps] = await Promise.all([
     // ids, not just a count: a tag and a rotation join from the same check-in are one notification
     supabase.from('checkin_people').select('checkin_id, checkin:checkins!inner(user_id)')
       .eq('user_id', me).neq('checkin.user_id', me).gt('created_at', since).limit(200),
@@ -113,11 +130,13 @@ export async function countNew(me: string, since: string): Promise<number> {
     supabase.from('friendships').select('id', head).eq('addressee_id', me).gt('created_at', since),
     supabase.from('checkins').select('id, session_of').eq('user_id', me).order('created_at', { ascending: false }).limit(50),
     supabase.from('badge_events').select('id', head).eq('silent', false).gt('created_at', since),
+    supabase.from('event_invites').select('event_id, event:events!inner(host_id)', head).eq('user_id', me).neq('event.host_id', me).gt('created_at', since),
+    supabase.from('event_invites').select('event_id, event:events!inner(host_id)', head).eq('event.host_id', me).neq('user_id', me).neq('status', 'invited').gt('responded_at', since),
   ])
   const keys = [...new Set(((mine.data ?? []) as Row[]).map(sessionKey))]
   const joins = keys.length
     ? (await supabase.from('checkins').select('id').in('session_of', keys).neq('user_id', me).gt('created_at', since).limit(200)).data ?? []
     : []
   const rotationish = new Set([...((tags.data ?? []) as Row[]).map((t) => t.checkin_id), ...(joins as Row[]).map((j) => j.id)])
-  return rotationish.size + (likes.count ?? 0) + (comments.count ?? 0) + (requests.count ?? 0) + (badges.count ?? 0)
+  return rotationish.size + (likes.count ?? 0) + (comments.count ?? 0) + (requests.count ?? 0) + (badges.count ?? 0) + (invites.count ?? 0) + (rsvps.count ?? 0)
 }

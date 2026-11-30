@@ -6,6 +6,9 @@ import { BugNote } from './components/BugNote'
 import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import { canSeeBaapring } from './lib/baapring'
+import { Agenda } from './pages/Agenda'
+import { AgendaDetail } from './pages/AgendaDetail'
+import { AgendaNew } from './pages/AgendaNew'
 import { Baapring } from './pages/Baapring'
 import { BaapringVragen } from './pages/BaapringVragen'
 import { CheckinDetail } from './pages/CheckinDetail'
@@ -71,6 +74,10 @@ export default function App() {
         <Route path="shop/:name" element={<PlaceDetail kind="shop" key="shop" />} />
         <Route path="settings" element={<Settings />} />
         <Route path="meldingen" element={<Notifications />} />
+        <Route path="agenda" element={<Agenda />} />
+        <Route path="agenda/nieuw" element={<AgendaNew key="new" />} />
+        <Route path="agenda/:id" element={<AgendaDetail />} />
+        <Route path="agenda/:id/bewerken" element={<AgendaNew key="edit" />} />
         {canSeeBaapring(profile) && <Route path="baapring" element={<Baapring />} />}
         {canSeeBaapring(profile) && <Route path="baapring/vragen" element={<BaapringVragen />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

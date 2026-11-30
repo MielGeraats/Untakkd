@@ -12,11 +12,21 @@ export function Layout() {
   const { pathname } = useLocation()
   const [requests, setRequests] = useState(0)
   const [tags, setTags] = useState(0)
+  const [invites, setInvites] = useState(0)
 
   useEffect(() => {
     supabase.from('friendships').select('id', { count: 'exact', head: true })
       .eq('addressee_id', me.id).eq('status', 'pending')
       .then(({ count }) => setRequests(count ?? 0))
+  }, [me.id, pathname])
+
+  // Open invitations (not answered yet, not in the past) for the 📅 counter.
+  useEffect(() => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    supabase.from('event_invites').select('event_id, event:events!inner(starts_at, host_id)', { count: 'exact', head: true })
+      .eq('user_id', me.id).eq('status', 'invited').neq('event.host_id', me.id).gte('event.starts_at', today.toISOString())
+      .then(({ count }) => setInvites(count ?? 0))
   }, [me.id, pathname])
 
   // Everything new since you last opened Meldingen (tags, 🔥, comments, rotations, friend requests).
@@ -41,6 +51,12 @@ export function Layout() {
             <span className="text-xl font-black tracking-tight">Untakkd</span>
           </Link>
           <div className="flex items-center gap-1">
+            <Link to="/agenda" aria-label={invites ? `Agenda (${invites} uitnodigingen)` : 'Agenda'} className="relative rounded-full p-2 text-xl leading-none hover:bg-leaf-100">
+              📅
+              {invites > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-black text-white">{invites}</span>
+              )}
+            </Link>
             {canSeeBaapring(me) && <Link to="/baapring" aria-label="De Baapring" className="rounded-full p-2 text-xl leading-none hover:bg-leaf-100">💍</Link>}
             <Link to="/meldingen" aria-label={tags ? `Meldingen (${tags} nieuw)` : 'Meldingen'}
               className="relative rounded-full p-2 text-leaf-700 hover:bg-leaf-100">
