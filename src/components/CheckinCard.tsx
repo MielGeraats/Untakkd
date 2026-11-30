@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../lib/auth'
-import { methodInfo } from '../lib/constants'
+import { checkinMethod } from '../lib/constants'
 import { placeUrl } from '../lib/places'
 import { personName } from '../lib/queries'
 import { photoUrl, supabase } from '../lib/supabase'
@@ -40,7 +40,7 @@ export function CheckinCard({ c, commentCount, linkToDetail = true }: { c: Check
     [...c.likes].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')))
   const liked = likers.some((l) => l.user_id === me.id)
   const likes = likers
-  const method = methodInfo(c.method)
+  const method = checkinMethod(c)
   const rollers = c.people.filter((p) => p.role === 'roller')
   const buddies = c.people.filter((p) => p.role === 'buddy')
   const comments = commentCount ?? c.comments[0]?.count ?? 0

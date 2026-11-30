@@ -4,7 +4,7 @@ import { Avatar } from '../components/Avatar'
 import { CheckinCard } from '../components/CheckinCard'
 import { Empty, Spinner } from '../components/Spinner'
 import { Stars } from '../components/Stars'
-import { methodInfo } from '../lib/constants'
+import { methodKey, methodKeyInfo } from '../lib/constants'
 import { PLACE_KINDS, placeUrl, type PlaceKind } from '../lib/places'
 import { CHECKIN_SELECT, normalizeCheckin, withSessions } from '../lib/queries'
 import { supabase } from '../lib/supabase'
@@ -48,7 +48,7 @@ export function PlaceDetail({ kind }: { kind: PlaceKind }) {
     }
     const strains = tally((c) => String(c.strain_id), (c) => c.strain)
     const regulars = tally((c) => c.user_id, (c) => c.profile as Profile).sort((a, b) => b.n - a.n)
-    const methods = tally((c) => c.method, (c) => c.method).sort((a, b) => b.n - a.n)
+    const methods = tally(methodKey, methodKey).sort((a, b) => b.n - a.n)
     const others = tally((c) => c[PLACE_KINDS[other].column]?.trim().toLowerCase() || null, (c) => c[PLACE_KINDS[other].column]!.trim())
       .sort((a, b) => b.n - a.n)
     return {
@@ -82,8 +82,8 @@ export function PlaceDetail({ kind }: { kind: PlaceKind }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="card p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-leaf-800/50">{methodInfo(s.method.item).emoji} Favoriete methode</p>
-          <p className="mt-1 font-black leading-tight">{methodInfo(s.method.item).label} ({s.method.n}×)</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-leaf-800/50">{methodKeyInfo(s.method.item).emoji} Favoriete methode</p>
+          <p className="mt-1 font-black leading-tight">{methodKeyInfo(s.method.item).label} ({s.method.n}×)</p>
         </div>
         <div className="card p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-leaf-800/50">

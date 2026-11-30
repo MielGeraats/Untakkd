@@ -1,4 +1,4 @@
-import { methodInfo } from './constants'
+import { methodKey, methodKeyInfo } from './constants'
 import { CHECKIN_SELECT, normalizeCheckin, personKey, personName } from './queries'
 import { countRolls } from './rolls'
 import { supabase } from './supabase'
@@ -69,7 +69,7 @@ export async function buildWrapped(userId: string, year: number, joinedAt?: stri
   const rollers = tally(list.flatMap((c) => c.people.filter((p) => p.role === 'roller' && p.user_id !== userId)), personKey, personName)
   const spots = tally(list, (c) => c.smoked_at?.trim().toLowerCase() || null, (c) => c.smoked_at!.trim())
   const shops = tally(list, (c) => c.bought_at?.trim().toLowerCase() || null, (c) => c.bought_at!.trim())
-  const methods = tally(list, (c) => c.method, (c) => c.method)
+  const methods = tally(list, methodKey, methodKey)
 
   // when
   const dates = list.map((c) => new Date(c.created_at))
@@ -117,7 +117,7 @@ export async function buildWrapped(userId: string, year: number, joinedAt?: stri
     topRoller: rollers[0] ?? null,
     rolled,
     rotations,
-    topMethod: methods[0] ? { ...methodInfo(methods[0].label as Checkin['method']), n: methods[0].n } : null,
+    topMethod: methods[0] ? { ...methodKeyInfo(methods[0].label), n: methods[0].n } : null,
     perMonth,
     bestMonth: perMonth[bestMonth] ? MONTHS[bestMonth] : null,
     bestMonthCount: perMonth[bestMonth],

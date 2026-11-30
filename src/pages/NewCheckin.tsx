@@ -9,7 +9,7 @@ import { StarInput } from '../components/Stars'
 import { Spinner } from '../components/Spinner'
 import { StrainPicker } from '../components/StrainPicker'
 import { useMe } from '../lib/auth'
-import { METHODS } from '../lib/constants'
+import { isRingbaap, METHODS } from '../lib/constants'
 import { splitFriendships, useFriendships } from '../lib/friends'
 import { resizeImage } from '../lib/image'
 import { CHECKIN_SELECT, normalizeCheckin, personKey, sessionKey } from '../lib/queries'
@@ -51,7 +51,9 @@ export function NewCheckin() {
   const navState = useLocation().state as { strain?: Strain; join?: Checkin } | null
   const initialStrain = navState?.strain ?? null
   const [strain, setStrain] = useState<Strain | null>(initialStrain)
+  // 'ringbaap' is a tile here; underneath you pick whether it was rolled or a voorie
   const [method, setMethod] = useState<Method>('joint')
+  const [ringKind, setRingKind] = useState<'joint' | 'voorie'>('joint')
   const [rating, setRating] = useState(0)
   const [boughtAt, setBoughtAt] = useState('')
   const [smokedAt, setSmokedAt] = useState('')
@@ -90,7 +92,8 @@ export function NewCheckin() {
       const c = data ? normalizeCheckin(data) : null
       if (!c || c.user_id !== me.id) return navigate(`/checkin/${editId}`, { replace: true })
       setStrain(c.strain)
-      setMethod(c.method)
+      setMethod(isRingbaap(c) ? 'ringbaap' : c.method)
+      setRingKind(c.method === 'voorie' ? 'voorie' : 'joint')
       setRating(c.rating)
       setBoughtAt(c.bought_at ?? '')
       setSmokedAt(c.smoked_at ?? '')
@@ -129,7 +132,8 @@ export function NewCheckin() {
     const picks = (xs: (PersonPick | null)[]) => xs.filter((x): x is PersonPick => x !== null)
     setJoin(c)
     setStrain(c.strain)
-    setMethod(c.method)
+    setMethod(isRingbaap(c) ? 'ringbaap' : c.method)
+    setRingKind(c.method === 'voorie' ? 'voorie' : 'joint')
     setSmokedAt(c.smoked_at ?? '')
     setBoughtAt(c.bought_at ?? '')
     setRoller(picks(c.people.filter((p) => p.role === 'roller').map((p) => asPick(p.user_id, p.profile, p.name))))
@@ -151,8 +155,11 @@ export function NewCheckin() {
   useEffect(() => () => { if (newPreview) URL.revokeObjectURL(newPreview) }, [newPreview])
   const preview = newPreview ?? (keptPhoto ? photoUrl(keptPhoto) : null)
 
+  // What gets saved: a Ringbaap is a rolled joint or a voorie, plus the ringbaap flag.
+  const ringbaap = method === 'ringbaap'
+  const savedMethod: Method = ringbaap ? ringKind : method
   // Nobody rolled a voorie (pre-roll), a vape or an edible.
-  const rolls = !['edible', 'gummy', 'vape', 'voorie'].includes(method)
+  const rolls = !['edible', 'gummy', 'vape', 'voorie'].includes(savedMethod)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -172,7 +179,7 @@ export function NewCheckin() {
 
       if (editId && original) {
         const { error } = await supabase.from('checkins').update({
-          strain_id: strain.id, method, rating,
+          strain_id: strain.id, method: savedMethod, ringbaap, rating,
           bought_at: boughtAt.trim() || null, smoked_at: smokedAt.trim() || null,
           notes: notes.trim() || null, photo_path,
           roll_style: rolls && roller.length ? rollStyle : null,
@@ -201,7 +208,7 @@ export function NewCheckin() {
       const [rolledBefore, isoBefore] = await Promise.all([getRolledCount(me.id), getRolledCount(me.id, true)])
 
       const { data: created, error } = await supabase.from('checkins').insert({
-        strain_id: strain.id, method, rating,
+        strain_id: strain.id, method: savedMethod, ringbaap, rating,
         bought_at: boughtAt.trim() || null, smoked_at: smokedAt.trim() || null,
         notes: notes.trim() || null, photo_path,
         roll_style: rolls && roller.length ? rollStyle : null,
@@ -289,6 +296,23 @@ export function NewCheckin() {
             </button>
           ))}
         </div>
+        {ringbaap && (
+          <div className="mt-3 rounded-2xl bg-leaf-50 p-3">
+            <p className="mb-2 text-sm font-extrabold text-leaf-800">💍 Wat voor Ringbaap?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['joint', '🌀 Gedraaid', 'Zelf of door een maat'],
+                ['voorie', '🎁 Voorie', 'Kant-en-klaar gekocht'],
+              ] as const).map(([k, title, sub]) => (
+                <button key={k} type="button" onClick={() => setRingKind(k)} aria-pressed={ringKind === k}
+                  className={`rounded-2xl border-2 px-3 py-2 text-left transition ${ringKind === k ? 'border-leaf-600 bg-white' : 'border-transparent bg-white/60'}`}>
+                  <span className="block font-black">{title}</span>
+                  <span className="block text-xs text-leaf-800/60">{sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="card p-4">

@@ -43,6 +43,8 @@ export type Checkin = {
   session_of: number | null
   /** how it was rolled: normal or inside out (only when someone rolled it) */
   roll_style?: RollStyle | null
+  /** a Ringbaap: on top of the method, which is then 'joint' (rolled) or 'voorie' */
+  ringbaap?: boolean
   created_at: string
   profile: Profile
   strain: Strain

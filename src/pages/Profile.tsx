@@ -8,7 +8,7 @@ import { ChevronLeft } from '../components/Icons'
 import { Empty, Spinner } from '../components/Spinner'
 import { Stars } from '../components/Stars'
 import { useMe } from '../lib/auth'
-import { methodInfo } from '../lib/constants'
+import { methodKeyInfo } from '../lib/constants'
 import { canSeeBaapring, fetchCareers, fetchElo, type Career, type Rating } from '../lib/baapring'
 import { badgeVisible, canSeeHitOrStand } from '../lib/games'
 import { fetchHosStats, type HosStats } from '../lib/hosStats'
@@ -285,7 +285,7 @@ function StatsView({ stats }: { stats: ReturnType<typeof computeStats> }) {
     .map((s) => ({ key: String(s.id), label: strainLink(s), value: `${s.count}×`, share: s.count / maxStrain }))
   const maxMethod = Math.max(1, ...stats.methods.map((m) => m.count))
   const methods: StatRow[] = stats.methods.map((m) => {
-    const info = methodInfo(m.key as Checkin['method'])
+    const info = methodKeyInfo(m.key)
     return { key: m.key, label: `${info.emoji} ${info.label}`, value: `${m.count}×`, share: m.count / maxMethod }
   })
 

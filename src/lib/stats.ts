@@ -1,3 +1,4 @@
+import { isRingbaap, methodKey } from './constants'
 import { personKey, personName } from './queries'
 import type { Checkin } from './types'
 
@@ -47,7 +48,7 @@ export function computeStats(checkins: Checkin[], rolledCount: number, game: Gam
   const buddies = tally(checkins.flatMap((c) => c.people.filter((p) => p.role === 'buddy')), personKey, personName)
   const spots = tally(checkins, (c) => spotKey(c.smoked_at), (c) => c.smoked_at!.trim())
   const shops = tally(checkins, (c) => spotKey(c.bought_at), (c) => c.bought_at!.trim())
-  const methods = tally(checkins, (c) => c.method, (c) => c.method)
+  const methods = tally(checkins, methodKey, methodKey)
   const types = tally(checkins, (c) => c.strain?.type ?? null, (c) => c.strain?.type ?? '')
 
   const hours = checkins.map((c) => {
@@ -55,7 +56,8 @@ export function computeStats(checkins: Checkin[], rolledCount: number, game: Gam
     return { h: d.getHours(), m: d.getMinutes() }
   })
 
-  const methodCount = (m: string) => methods.find((x) => x.key === m)?.count ?? 0
+  // 'ringbaap' = every Ringbaap; 'voorie' and 'joint' include the Ringbaap ones of that kind
+  const methodCount = (m: string) => checkins.filter((c) => (m === 'ringbaap' ? isRingbaap(c) : c.method === m)).length
   const when = checkins.map((c) => new Date(c.created_at))
 
   return {
@@ -154,6 +156,8 @@ const DEFS: Def[] = [
     desc: '{n} hybrid check-ins', levels: [5, 10, 25, 50, 100], metric: (s) => s.typeCount('hybrid') },
   { id: 'voorie', emoji: '🎁', titles: ['Wouter Niet-Draaijer', 'Timmy Niet-Turner', 'William Niet-Turner'],
     desc: '{n} voories', levels: [5, 10, 25, 50], metric: (s) => s.methodCount('voorie') },
+  { id: 'ringbaap', emoji: '💍', titles: ['Ringdrager', 'Frodo Baapins', 'Fellowship of the Ringbaap', 'Lord of the Ringbaaps'],
+    desc: '{n} ringbaaps', levels: [1, 5, 10, 25], metric: (s) => s.methodCount('ringbaap') },
   { id: 'edible', emoji: '🍪', titles: ['Koekiemonster', 'Lembas Brood Chapper', 'Space Chef', 'Waar is mijn lichaam?'],
     desc: '{n} spacecakes', levels: [3, 10, 25, 50], metric: (s) => s.methodCount('edible') },
   { id: 'gummy', emoji: '🍬', titles: ['Snoepkont', 'Gummybeer', 'Haribo-sponsor', 'Willy Wonka'],

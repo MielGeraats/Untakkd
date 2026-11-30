@@ -18,6 +18,7 @@ export type Update = {
 }
 
 export const UPDATES: Update[] = [
+  { id: 18, date: '2026-11-30', emoji: '💍', title: 'Ringbaap: gedraaid of voorie', text: 'Kies Ringbaap en daarna of ’ie gedraaid is (normaal of iso, met draaier) of een voorie. Telt allemaal mee in je stats, plus een nieuwe badge: Frodo Baapins.', link: '/checkin/new' },
   { id: 17, date: '2026-11-30', emoji: '🎁', title: 'Untakkd Wrapped', text: 'Je jaar als story: top-strains, favoriete plek, blowmaatje, hoe vaak je draaide en je blowtype. Deel ’m als plaatje!', link: '/wrapped', visible: canSeeWrapped },
   { id: 16, date: '2026-11-30', emoji: 'TOKEN', title: 'Tak Tokens', text: 'Zet in bij Hit or Stand. Verdien tokens met check-ins, badges en De Baapring, haal je dagelijkse toelage op, en blut? Better Call Saul.', link: '/hitorstand', visible: canSeeHitOrStand },
   { id: 15, date: '2026-11-30', emoji: '👥', title: 'Hit or Stand: rondje', text: 'Speel met de hele kring op één telefoon: sleep de volgorde goed, ieder één hand, en wie het slechtst naar het boekje luistert draait de volgende.', link: '/hitorstand', visible: canSeeHitOrStand },
