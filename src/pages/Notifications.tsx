@@ -61,10 +61,12 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
   const who = <b>{n.actor.display_name || n.actor.username}</b>
   const strain = n.strainName ? <b className="text-leaf-700">{n.strainName}</b> : 'je check-in'
   const text: Record<Notification['kind'], ReactNode> = {
-    tag: <>{who} heeft je getagd{n.roller ? ' als draaier 🌀' : ''} bij {strain}{n.checkin?.smoked_at && <> in <b>{n.checkin.smoked_at}</b></>}</>,
+    tag: n.joinedYours
+      ? <>{who} zit in jouw rotation bij {strain}{n.checkin?.smoked_at && <> in <b>{n.checkin.smoked_at}</b></>} en heeft je getagd{n.roller ? ' als draaier 🌀' : ''}</>
+      : <>{who} heeft je getagd{n.roller ? ' als draaier 🌀' : ''} bij {strain}{n.checkin?.smoked_at && <> in <b>{n.checkin.smoked_at}</b></>}</>,
     like: <>{who} heeft je {strain} aangestoken</>,
     comment: <>{who} reageerde op je {strain}: <span className="italic">“{n.comment}”</span></>,
-    join: <>{who} zat in dezelfde rotation bij je {strain}</>,
+    join: <>{who} zit in jouw rotation bij {strain}</>,
     request: <>{who} wil je maatje worden</>,
     friends: <>{who} en jij zijn nu maten</>,
     accepted: <>{who} heeft je verzoek geaccepteerd</>,
@@ -72,15 +74,21 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
   }
   const href = n.checkinId ? `/checkin/${n.checkinId}` : n.kind === 'request' ? '/friends' : `/u/${n.actor.username}`
   const c = n.checkin
-  const joined = c?.session_mates?.some((p) => p.id === meId)
-  const canJoin = n.kind === 'tag' && c && !joined && Date.now() - new Date(c.created_at).getTime() < JOIN_WINDOW
+  // You're in this rotation: it's yours (join), they joined yours, or you checked in to theirs.
+  const inRotation = n.kind === 'join' || Boolean(n.joinedYours) || Boolean(c?.session_mates?.some((p) => p.id === meId))
+  const canJoin = n.kind === 'tag' && c && !inRotation && Date.now() - new Date(c.created_at).getTime() < JOIN_WINDOW
+  // Rotation stuff gets 🔄, with a green tick once you've checked in to it.
+  const rotation = n.kind === 'tag' || n.kind === 'join'
 
   return (
     <div className={`card p-3 ${isNew ? 'border-orange-300 bg-orange-50/70' : ''}`}>
       <div className="flex gap-3">
         <Link to={`/u/${n.actor.username}`} className="relative shrink-0">
           <Avatar profile={n.actor} />
-          <span className="absolute -bottom-1 -right-1 text-sm">{ICON[n.kind]}</span>
+          <span className="absolute -bottom-1 -right-1 text-sm">{rotation ? '🔄' : ICON[n.kind]}</span>
+          {rotation && inRotation && (
+            <span aria-label="Ingecheckt" className="absolute -right-2 -top-1 flex size-5 items-center justify-center rounded-full bg-leaf-600 text-[11px] font-black text-white ring-2 ring-white">✓</span>
+          )}
         </Link>
         <Link to={href} className="min-w-0 flex-1 text-sm leading-snug">
           <span className="line-clamp-3">{text[n.kind]}</span>
@@ -90,11 +98,13 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
           </span>
         </Link>
       </div>
-      {(canJoin || (n.kind === 'tag' && joined)) && (
-        <div className="mt-2 flex gap-2 pl-14">
-          {canJoin && <Link to="/checkin/new" state={{ join: c }} className="btn btn-primary btn-sm flex-1">🔄 Zelfde rotation</Link>}
-          {joined && <span className="btn btn-sm pointer-events-none flex-1 text-leaf-700/70">🔄 Jij zat erbij</span>}
+      {canJoin && (
+        <div className="mt-2 pl-14">
+          <Link to="/checkin/new" state={{ join: c }} className="btn btn-primary btn-sm w-full">🔄 Zelfde rotation</Link>
         </div>
+      )}
+      {rotation && inRotation && (
+        <p className="mt-1.5 pl-14 text-xs font-bold text-leaf-700">✅ Jij hebt deze rotation ingecheckt</p>
       )}
     </div>
   )

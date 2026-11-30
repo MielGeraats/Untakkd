@@ -16,6 +16,8 @@ export type Notification = {
   checkin?: Checkin
   roller?: boolean
   comment?: string
+  /** tag + they joined your rotation with that same check-in: shown as one notification */
+  joinedYours?: boolean
   badge?: { emoji: string; name: string; level: number }
 }
 
@@ -69,6 +71,13 @@ export async function fetchNotifications(me: string, meProfile: Profile): Promis
     if (c.profile) out.push({ key: `comment-${c.id}`, kind: 'comment', at: c.created_at, actor: c.profile, checkinId: c.checkin_id, strainName: strainOf.get(c.checkin_id), comment: c.body })
   }
   for (const j of (joins.data ?? []) as Row[]) {
+    // Joined your rotation AND tagged you with the same check-in? Then that's one notification, not two.
+    const tag = out.find((n) => n.kind === 'tag' && n.checkinId === j.id)
+    if (tag) {
+      tag.joinedYours = true
+      if (j.created_at > tag.at) tag.at = j.created_at
+      continue
+    }
     const yours = sessionOwner.get(j.session_of)
     if (j.profile) out.push({ key: `join-${j.id}`, kind: 'join', at: j.created_at, actor: j.profile, checkinId: j.id, strainName: yours ? strainOf.get(yours) : undefined })
   }
@@ -94,8 +103,9 @@ export async function fetchNotifications(me: string, meProfile: Profile): Promis
 export async function countNew(me: string, since: string): Promise<number> {
   const head = { count: 'exact' as const, head: true }
   const [tags, likes, comments, requests, mine, badges] = await Promise.all([
-    supabase.from('checkin_people').select('id, checkin:checkins!inner(user_id)', head)
-      .eq('user_id', me).neq('checkin.user_id', me).gt('created_at', since),
+    // ids, not just a count: a tag and a rotation join from the same check-in are one notification
+    supabase.from('checkin_people').select('checkin_id, checkin:checkins!inner(user_id)')
+      .eq('user_id', me).neq('checkin.user_id', me).gt('created_at', since).limit(200),
     supabase.from('likes').select('user_id, checkin:checkins!inner(user_id)', head)
       .eq('checkin.user_id', me).neq('user_id', me).gt('created_at', since),
     supabase.from('comments').select('id, checkin:checkins!inner(user_id)', head)
@@ -106,7 +116,8 @@ export async function countNew(me: string, since: string): Promise<number> {
   ])
   const keys = [...new Set(((mine.data ?? []) as Row[]).map(sessionKey))]
   const joins = keys.length
-    ? (await supabase.from('checkins').select('id', head).in('session_of', keys).neq('user_id', me).gt('created_at', since)).count ?? 0
-    : 0
-  return (tags.count ?? 0) + (likes.count ?? 0) + (comments.count ?? 0) + (requests.count ?? 0) + (badges.count ?? 0) + joins
+    ? (await supabase.from('checkins').select('id').in('session_of', keys).neq('user_id', me).gt('created_at', since).limit(200)).data ?? []
+    : []
+  const rotationish = new Set([...((tags.data ?? []) as Row[]).map((t) => t.checkin_id), ...(joins as Row[]).map((j) => j.id)])
+  return rotationish.size + (likes.count ?? 0) + (comments.count ?? 0) + (requests.count ?? 0) + (badges.count ?? 0)
 }

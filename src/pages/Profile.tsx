@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { BugNote, ErrorBox } from '../components/BugNote'
@@ -83,7 +83,23 @@ export function ProfilePage() {
   }, [user, canSee])
 
   const myFriends = useMemo(() => splitFriendships(rows, me.id).friends.length, [rows, me.id])
-  const friendCount = user?.id === me.id ? myFriends : null
+  // someone else's friend count (only visible when you're friends, like the Maten tab)
+  const [theirFriends, setTheirFriends] = useState<number | null>(null)
+  useEffect(() => {
+    setTheirFriends(null)
+    if (!user || user.id === me.id || !canSee) return
+    let stale = false
+    supabase.rpc('friends_of', { uid: user.id }).then(({ data, error }) => { if (!stale && !error) setTheirFriends((data ?? []).length) })
+    return () => { stale = true }
+  }, [user, me.id, canSee])
+  const friendCount = user?.id === me.id ? myFriends : theirFriends
+
+  // Tapping a number in the header opens the matching tab.
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const openTab = (t: Tab) => {
+    setTab(t)
+    setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+  }
 
   // When you can see the full check-ins (your own profile or a friend's), count from those, so the
   // stats always match the Activiteit tab. Everyone else gets the public stats.
@@ -127,21 +143,24 @@ export function ProfilePage() {
 
         {stats && (
           <div className="mt-5 grid grid-cols-4 gap-2 text-center">
-            {[
-              [stats.total, 'Check-ins'],
-              [stats.uniqueStrains, 'Strains'],
-              [stats.avgRating ? stats.avgRating.toFixed(1) : '–', 'Gem. cijfer'],
-              [earned.length, 'Badges'],
-            ].map(([v, l]) => (
-              <div key={l} className="rounded-2xl bg-leaf-50 py-2.5">
+            {([
+              [stats.total, 'Check-ins', 'activity'],
+              [stats.uniqueStrains, 'Strains', 'stats'],
+              [stats.avgRating ? stats.avgRating.toFixed(1) : '–', 'Gem. cijfer', 'stats'],
+              [earned.length, 'Badges', 'badges'],
+            ] as const).map(([v, l, t]) => (
+              <button key={l} type="button" onClick={() => openTab(t)}
+                className="rounded-2xl bg-leaf-50 py-2.5 transition hover:bg-leaf-100 active:scale-95">
                 <p className="text-xl font-black text-leaf-700">{v}</p>
                 <p className="text-[11px] font-bold uppercase tracking-wide text-leaf-800/50">{l}</p>
-              </div>
+              </button>
             ))}
           </div>
         )}
         {friendCount !== null && (
-          <Link to="/friends" className="mt-3 block text-center text-sm font-bold text-leaf-700">{friendCount} {friendCount === 1 ? 'maat' : 'maten'} →</Link>
+          <button type="button" onClick={() => openTab('friends')} className="mt-3 block w-full text-center text-sm font-bold text-leaf-700 hover:underline">
+            {friendCount} {friendCount === 1 ? 'maat' : 'maten'} →
+          </button>
         )}
       </section>
 
@@ -149,7 +168,7 @@ export function ProfilePage() {
         <Spinner />
       ) : (
         <>
-          <div className="mb-4 flex rounded-full bg-leaf-100 p-1">
+          <div ref={tabsRef} className="mb-4 flex scroll-mt-20 rounded-full bg-leaf-100 p-1">
             {tabs.map((t) => (
               <button key={t} onClick={() => setTab(t)}
                 className={`flex-1 rounded-full py-2 text-sm font-extrabold transition ${shownTab === t ? 'bg-white text-leaf-800 shadow-sm' : 'text-leaf-800/50'}`}>
