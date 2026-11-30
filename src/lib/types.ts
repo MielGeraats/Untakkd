@@ -53,6 +53,8 @@ export type Checkin = {
   comments: { count: number }[]
   /** other people who checked in to the same session (filled by withSessions) */
   session_mates?: Profile[]
+  /** badges (and level-ups) this check-in earned */
+  earned?: { badge_id: string; level: number; name: string; emoji: string; silent: boolean }[]
 }
 
 export type Comment = {

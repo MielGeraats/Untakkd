@@ -95,7 +95,7 @@ export async function fetchNotifications(me: string, meProfile: Profile): Promis
   }
   // Badges you earned (only your own; the starting point for old badges is saved 'silent')
   const { data: badges } = await supabase.from('badge_events').select('id, badge_id, level, name, emoji, created_at')
-    .eq('silent', false).order('created_at', { ascending: false }).limit(LIMIT)
+    .eq('user_id', me).eq('silent', false).order('created_at', { ascending: false }).limit(LIMIT)
   for (const b of (badges ?? []) as Row[]) {
     out.push({ key: `badge-${b.id}`, kind: 'badge', at: b.created_at, actor: meProfile, badge: { id: b.badge_id, emoji: b.emoji, name: b.name, level: b.level } })
   }
@@ -129,7 +129,7 @@ export async function countNew(me: string, since: string): Promise<number> {
       .eq('checkin.user_id', me).neq('user_id', me).gt('created_at', since),
     supabase.from('friendships').select('id', head).eq('addressee_id', me).gt('created_at', since),
     supabase.from('checkins').select('id, session_of').eq('user_id', me).order('created_at', { ascending: false }).limit(50),
-    supabase.from('badge_events').select('id', head).eq('silent', false).gt('created_at', since),
+    supabase.from('badge_events').select('id', head).eq('user_id', me).eq('silent', false).gt('created_at', since),
     supabase.from('event_invites').select('event_id, event:events!inner(host_id)', head).eq('user_id', me).neq('event.host_id', me).gt('created_at', since),
     supabase.from('event_invites').select('event_id, event:events!inner(host_id)', head).eq('event.host_id', me).neq('user_id', me).neq('status', 'invited').gt('responded_at', since),
   ])

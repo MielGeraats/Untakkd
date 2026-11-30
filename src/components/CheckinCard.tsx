@@ -76,10 +76,13 @@ export function CheckinCard({ c, commentCount, linkToDetail = true }: { c: Check
     </>])
   }
   if (buddies.length) details.push(['👥', 'Met', <PeopleList people={buddies} />])
-  if (c.session_mates?.length) {
-    details.push(['🤝', 'Samen met', c.session_mates.map((p, i) => (
+  // Rotation mates who aren't tagged already (otherwise the same people show up twice).
+  const tagged = new Set(c.people.map((p) => p.user_id).filter(Boolean))
+  const extraMates = (c.session_mates ?? []).filter((p) => !tagged.has(p.id))
+  if (extraMates.length) {
+    details.push(['🤝', 'Ook in de rotation', extraMates.map((p, i) => (
       <span key={p.id}>
-        {i > 0 && (i === c.session_mates!.length - 1 ? ' & ' : ', ')}
+        {i > 0 && (i === extraMates.length - 1 ? ' & ' : ', ')}
         <Link to={`/u/${p.username}`} className="font-bold text-leaf-700 hover:underline">{p.display_name || p.username}</Link>
       </span>
     ))])
@@ -122,6 +125,8 @@ export function CheckinCard({ c, commentCount, linkToDetail = true }: { c: Check
             ))}
           </dl>
         )}
+
+        <EarnedBadges c={c} />
 
         {c.notes && <p className="mt-3 rounded-2xl bg-leaf-50 px-3 py-2 text-sm italic text-leaf-900/80">“{c.notes}”</p>}
       </div>
@@ -207,6 +212,37 @@ function Likers({ likers, meId }: { likers: Checkin['likes']; meId: string }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/** "🏅 Verdiend: 💍 Frodo Baapins · Lvl 2  +1": the badges this check-in earned, tap one to see it. */
+function EarnedBadges({ c }: { c: Checkin }) {
+  const [open, setOpen] = useState(false)
+  // only the highest level per badge (a check-in can jump two levels at once)
+  const best = new Map<string, NonNullable<Checkin['earned']>[number]>()
+  for (const b of c.earned ?? []) {
+    if (b.silent) continue
+    if ((best.get(b.badge_id)?.level ?? 0) < b.level) best.set(b.badge_id, b)
+  }
+  const list = [...best.values()].sort((a, b) => b.level - a.level)
+  if (!list.length) return null
+  const shown = open ? list : list.slice(0, 2)
+  const rest = list.length - shown.length
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <span className="text-xs font-bold text-leaf-800/50">🏅 Verdiend</span>
+      {shown.map((b) => (
+        <Link key={b.badge_id} to={`/u/${c.profile.username}?badge=${encodeURIComponent(b.badge_id)}&lvl=${b.level}`}
+          className="inline-flex max-w-full items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800 hover:bg-amber-100">
+          <span aria-hidden>{b.emoji}</span>
+          <span className="truncate">{b.name}</span>
+          {b.level > 1 && <span className="text-[10px] font-black text-amber-600">Lvl {b.level}</span>}
+        </Link>
+      ))}
+      {rest > 0 && (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-700">+{rest}</button>
       )}
     </div>
   )

@@ -25,10 +25,14 @@ export async function myBadges(me: Profile): Promise<Badge[]> {
  * Saves badges you earned (or levelled up) since last time, so they show up in Meldingen.
  * The very first time, everything you already had is saved silently (no flood of old badges),
  * except the ones in `fresh` (just earned with this check-in).
+ * checkinId: the check-in that earned them, so they show on that check-in.
  * Returns the badges that are new.
  */
-export async function recordBadges(badges: Badge[], fresh: Set<string> = new Set()): Promise<Badge[]> {
-  const { data: rows, error } = await supabase.from('badge_events').select('badge_id, level')
+export async function recordBadges(badges: Badge[], fresh: Set<string> = new Set(), checkinId?: number): Promise<Badge[]> {
+  const uid = (await supabase.auth.getSession()).data.session?.user.id
+  if (!uid) return []
+  // only your own (friends' badges on check-ins you can see are readable too)
+  const { data: rows, error } = await supabase.from('badge_events').select('badge_id, level').eq('user_id', uid)
   if (error) return [] // table not there yet: nothing to record
   const have = new Map<string, number>()
   for (const r of rows ?? []) have.set(r.badge_id, Math.max(have.get(r.badge_id) ?? 0, r.level))
@@ -38,7 +42,8 @@ export async function recordBadges(badges: Badge[], fresh: Set<string> = new Set
   if (!newOnes.length) return []
   const silent = (b: Badge) => firstTime && !fresh.has(b.id)
   await supabase.from('badge_events').upsert(
-    newOnes.map((b) => ({ badge_id: b.id, level: b.level, name: b.name, emoji: b.emoji, silent: silent(b) })),
+    newOnes.map((b) => ({ badge_id: b.id, level: b.level, name: b.name, emoji: b.emoji, silent: silent(b),
+      checkin_id: checkinId && fresh.has(b.id) ? checkinId : null })),
     { onConflict: 'user_id,badge_id,level', ignoreDuplicates: true },
   )
   return newOnes.filter((b) => !silent(b))

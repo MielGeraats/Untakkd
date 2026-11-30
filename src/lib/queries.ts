@@ -8,7 +8,8 @@ export const CHECKIN_SELECT = `
   strain:strains(*),
   people:checkin_people(id, role, user_id, name, profile:profiles!checkin_people_user_id_fkey(*)),
   likes(user_id, created_at, profile:profiles(*)),
-  comments(count)
+  comments(count),
+  earned:badge_events(badge_id, level, name, emoji, silent)
 `
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -237,7 +237,7 @@ export function NewCheckin() {
       const unlocked = after.filter((b) => b.level > (before.find((x) => x.id === b.id)?.level ?? 0))
 
       // save them for Meldingen (in the background; the celebration screen doesn't wait for this)
-      myBadges(me).then((b) => recordBadges(b, new Set(unlocked.map((u) => u.id)))).catch(() => {})
+      myBadges(me).then((b) => recordBadges(b, new Set(unlocked.map((u) => u.id)), created.id)).catch(() => {})
 
       navigate(`/checkin/${created.id}`, { replace: true, state: { unlocked } })
     } catch (err) {

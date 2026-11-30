@@ -723,8 +723,33 @@ $$;
 notify pgrst, 'reload schema';
 
 
+-- ===================== Badges per check-in =====================
+-- Badges per check-in: which badges (and level-ups) a check-in earned. Safe to run more than once.
+
+alter table public.badge_events add column if not exists checkin_id bigint references public.checkins on delete set null;
+create index if not exists badge_events_checkin_idx on public.badge_events (checkin_id);
+
+-- You see your own badges, plus the ones on check-ins you're allowed to see (friends, rotations).
+drop policy if exists "badge events own" on public.badge_events;
+create policy "badge events own" on public.badge_events for select to authenticated using (
+  user_id = auth.uid()
+  or (checkin_id is not null and exists (select 1 from public.checkins c where c.id = checkin_id))
+);
+
+-- Old badges: link each to the check-in you posted in the 10 minutes before it (if there was one).
+-- Badges from De Baapring, Hit or Stand or being tagged as roller stay without a check-in.
+update public.badge_events b set checkin_id = (
+  select c.id from public.checkins c
+  where c.user_id = b.user_id and c.created_at <= b.created_at and c.created_at > b.created_at - interval '10 minutes'
+  order by c.created_at desc limit 1
+)
+where b.checkin_id is null and not b.silent;
+
+notify pgrst, 'reload schema';
+
+
 -- ===================== check =====================
--- You should see 15 rows with "ok".
+-- You should see 16 rows with "ok".
 select 'friends_of' as wat, case when exists (select 1 from pg_proc where proname = 'friends_of') then 'ok' else 'MIST' end as status
 union all select 'rolled_count', case when exists (select 1 from pg_proc where proname = 'rolled_count') then 'ok' else 'MIST' end
 union all select 'profile_stats_data', case when exists (select 1 from pg_proc where proname = 'profile_stats_data') then 'ok' else 'MIST' end
@@ -739,4 +764,5 @@ union all select 'hit or stand', case when exists (select 1 from pg_proc where p
 union all select 'hit or stand rondje', case when exists (select 1 from pg_proc where proname = 'record_hos_for') then 'ok' else 'MIST' end
 union all select 'baapcoins', case when exists (select 1 from pg_proc where proname = 'settle_hand') then 'ok' else 'MIST' end
 union all select 'ringbaap type', case when exists (select 1 from information_schema.columns where table_name = 'checkins' and column_name = 'ringbaap') then 'ok' else 'MIST' end
+union all select 'badges per check-in', case when exists (select 1 from information_schema.columns where table_name = 'badge_events' and column_name = 'checkin_id') then 'ok' else 'MIST' end
 union all select 'baapring', case when exists (select 1 from information_schema.tables where table_name = 'baapring_categories') then 'ok' else 'MIST' end;
