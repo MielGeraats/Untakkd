@@ -75,7 +75,8 @@ function Row({ n, isNew, meId }: { n: Notification; isNew: boolean; meId: string
     rsvp: <>{who} {n.rsvp === 'going' ? 'is erbij' : n.rsvp === 'maybe' ? 'twijfelt nog' : 'kan niet'} bij <b className="text-leaf-700">{n.event?.title}</b>{n.event && <> · {whenLabel(n.event)}</>}</>,
     badge: <>🏅 Badge verdiend: <b>{n.badge?.emoji} {n.badge?.name}</b>{(n.badge?.level ?? 1) > 1 && <> · <b className="text-leaf-700">Lvl {n.badge?.level}</b></>}</>,
   }
-  const href = n.event ? `/agenda/${n.event.id}` : n.checkinId ? `/checkin/${n.checkinId}` : n.kind === 'request' ? '/friends' : `/u/${n.actor.username}`
+  const href = n.badge ? `/u/${n.actor.username}?badge=${encodeURIComponent(n.badge.id)}&lvl=${n.badge.level}`
+    : n.event ? `/agenda/${n.event.id}` : n.checkinId ? `/checkin/${n.checkinId}` : n.kind === 'request' ? '/friends' : `/u/${n.actor.username}`
   const c = n.checkin
   // You're in this rotation: it's yours (join), they joined yours, or you checked in to theirs.
   const inRotation = n.kind === 'join' || Boolean(n.joinedYours) || Boolean(c?.session_mates?.some((p) => p.id === meId))

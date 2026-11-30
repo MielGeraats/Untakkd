@@ -18,7 +18,7 @@ export type Notification = {
   comment?: string
   /** tag + they joined your rotation with that same check-in: shown as one notification */
   joinedYours?: boolean
-  badge?: { emoji: string; name: string; level: number }
+  badge?: { id: string; emoji: string; name: string; level: number }
   /** agenda: the plan, and for rsvp the answer */
   event?: { id: number; title: string; starts_at: string; has_time: boolean }
   rsvp?: 'going' | 'maybe' | 'declined'
@@ -94,10 +94,10 @@ export async function fetchNotifications(me: string, meProfile: Profile): Promis
     out.push({ key: `friend-${f.id}`, kind, at: f.created_at, actor })
   }
   // Badges you earned (only your own; the starting point for old badges is saved 'silent')
-  const { data: badges } = await supabase.from('badge_events').select('id, level, name, emoji, created_at')
+  const { data: badges } = await supabase.from('badge_events').select('id, badge_id, level, name, emoji, created_at')
     .eq('silent', false).order('created_at', { ascending: false }).limit(LIMIT)
   for (const b of (badges ?? []) as Row[]) {
-    out.push({ key: `badge-${b.id}`, kind: 'badge', at: b.created_at, actor: meProfile, badge: { emoji: b.emoji, name: b.name, level: b.level } })
+    out.push({ key: `badge-${b.id}`, kind: 'badge', at: b.created_at, actor: meProfile, badge: { id: b.badge_id, emoji: b.emoji, name: b.name, level: b.level } })
   }
   // Agenda: invitations to you, and answers to your plans
   const [invites, rsvps] = await Promise.all([

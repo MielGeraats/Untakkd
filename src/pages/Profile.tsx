@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { BugNote, ErrorBox } from '../components/BugNote'
 import { CheckinCard } from '../components/CheckinCard'
@@ -25,6 +25,10 @@ const TAB_LABELS: Record<Tab, string> = { activity: 'Activiteit', stats: 'Stats'
 
 export function ProfilePage() {
   const { username } = useParams()
+  // ?badge=<id>&lvl=<n>: opened from a badge notification, so show that badge
+  const [params] = useSearchParams()
+  const focusBadge = params.get('badge')
+  const focusLevel = Number(params.get('lvl')) || null
   const me = useMe()
   const { rows, reload } = useFriendships()
   const [user, setUser] = useState<Profile | null | undefined>(undefined)
@@ -44,10 +48,12 @@ export function ProfilePage() {
     setCheckins(null)
     setStatsData(null)
     setStatsError('')
-    setTab('activity')
+    setTab(focusBadge ? 'badges' : 'activity')
     supabase.from('profiles').select('*').eq('username', username ?? '').maybeSingle().then(({ data }) => { if (!stale) setUser(data) })
     return () => { stale = true }
   }, [username])
+
+  useEffect(() => { if (focusBadge) setTab('badges') }, [focusBadge])
 
   const relation = user ? relationTo(rows, me.id, user.id) : { kind: 'none' as const }
   const canSee = relation.kind === 'self' || relation.kind === 'friends'
@@ -201,7 +207,7 @@ export function ProfilePage() {
 
           {shownTab === 'badges' && (
             <div className="grid grid-cols-2 gap-3">
-              {badges.map((b) => <BadgeCard key={b.id} b={b} />)}
+              {badges.map((b) => <BadgeCard key={b.id} b={b} focus={b.id === focusBadge} wonLevel={b.id === focusBadge ? focusLevel : null} />)}
             </div>
           )}
         </>
@@ -348,15 +354,29 @@ function FriendsOf({ user, isMe }: { user: Profile; isMe: boolean }) {
   )
 }
 
-function BadgeCard({ b }: { b: Badge }) {
-  const [open, setOpen] = useState(false)
+function BadgeCard({ b, focus = false, wonLevel = null }: { b: Badge; focus?: boolean; wonLevel?: number | null }) {
+  const hasLadder = b.ladder.length > 1
+  const [open, setOpen] = useState(focus && hasLadder)
+  const ref = useRef<HTMLDivElement>(null)
+  // opened from a notification: open it and scroll to it
+  useEffect(() => {
+    if (!focus) return
+    if (hasLadder) setOpen(true)
+    const t = setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150)
+    return () => clearTimeout(t)
+  }, [focus, hasLadder])
+  const wonTitle = wonLevel ? b.ladder.find((l) => l.level === wonLevel)?.title ?? b.name : b.name
   // the bar shows the same as the text under it: current / next (e.g. 3 / 10 = 30%)
   const pct = b.next ? Math.min(100, (b.current / b.next) * 100) : 100
   const maxed = b.earned && !b.next
   const nextTitle = b.ladder.find((l) => l.level === b.level + 1)?.title
-  const hasLadder = b.ladder.length > 1
   return (
-    <div className={`card relative p-4 ${open ? 'col-span-2' : ''} ${b.special ? 'border-amber-300 bg-gradient-to-br from-amber-100 to-white' : b.earned ? '' : 'opacity-55'} ${open ? '!opacity-100' : ''}`}>
+    <div ref={ref} className={`card relative scroll-mt-24 p-4 ${focus ? 'col-span-2 ring-4 ring-amber-400 ring-offset-2 pop-in' : ''} ${open ? 'col-span-2' : ''} ${b.special ? 'border-amber-300 bg-gradient-to-br from-amber-100 to-white' : b.earned ? '' : 'opacity-55'} ${open ? '!opacity-100' : ''}`}>
+      {focus && b.earned && (
+        <p className="mb-3 rounded-xl bg-amber-100 px-3 py-2 text-center text-sm font-black text-amber-800">
+          🎉 Gewonnen: {wonTitle}{wonLevel && wonLevel > 1 ? ` · Lvl ${wonLevel}` : ''}
+        </p>
+      )}
       <button type="button" disabled={!hasLadder} onClick={() => setOpen((o) => !o)} className="block w-full text-left disabled:cursor-default" aria-expanded={open}>
         {b.earned && b.maxLevel > 1 && (
           <span className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-black ${maxed ? 'bg-amber-400 text-white' : 'bg-leaf-600 text-white'}`}>
@@ -388,13 +408,15 @@ function BadgeCard({ b }: { b: Badge }) {
           {b.ladder.map((l) => {
             const reached = b.level >= l.level
             const current = b.level === l.level
+            const won = wonLevel === l.level
             return (
-              <li key={l.level} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${current ? 'bg-leaf-100' : ''}`}>
+              <li key={l.level} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${won ? 'bg-amber-100 ring-2 ring-amber-300' : current ? 'bg-leaf-100' : ''}`}>
                 <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${reached ? 'bg-leaf-600 text-white' : 'bg-leaf-100 text-leaf-800/50'}`}>
                   {reached ? '✓' : l.level}
                 </span>
                 <span className={`min-w-0 flex-1 ${reached ? 'font-black' : 'font-bold text-leaf-800/60'}`}>{l.title}</span>
                 <span className="shrink-0 text-xs font-bold text-leaf-800/50">{l.at}×</span>
+                {won && <span className="shrink-0 text-sm">🎉</span>}
                 {current && <span className="shrink-0 text-[10px] font-black text-leaf-700">JIJ</span>}
               </li>
             )
