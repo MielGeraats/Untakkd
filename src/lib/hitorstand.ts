@@ -126,22 +126,42 @@ const randomCard = (): Card => ({
 })
 
 /**
- * Deal a hand that fits the mode. Cards are random like Lars's version; hands outside the
- * chosen difficulty are thrown back (in Mix, easy hands are thinned out so they don't dominate).
+ * The situation a hand is about, regardless of the exact cards: "Hard 12 vs 2" is the same
+ * situation whether it's 7+5 or 9+3, and a dealer K is the same as a dealer 10.
  */
-export function deal(mode: Mode): Hand {
-  const allowed = MODES[mode].allowed
-  for (let i = 0; i < 5000; i++) {
-    const p1 = randomCard(), p2 = randomCard(), dealer = randomCard()
-    const level = difficulty(p1.rank, p2.rank, dealer.rank)
-    if (!allowed.includes(level)) continue
-    if (mode === 'mix' && level === 'easy' && Math.random() < 0.6) continue // fewer no-brainers
-    return { p1, p2, dealer, level, best: bestMove(p1.rank, p2.rank, dealer.rank), ...draws() }
-  }
-  // practically unreachable; fall back to a known pro hand
-  const p1: Card = { rank: 'A', suit: '♠' }, p2: Card = { rank: '7', suit: '♥' }, dealer: Card = { rank: '9', suit: '♣' }
-  return { p1, p2, dealer, level: 'pro', best: bestMove('A', '7', '9'), ...draws() }
+export function situationKey(p1: string, p2: string, dealer: string) {
+  const d = dealerValue(dealer)
+  if (isBlackjack(p1, p2)) return `BJ|${d}`
+  if (p1 === p2) return `P${cardValue(p1)}|${d}`
+  if (p1 === 'A' || p2 === 'A') return `S${11 + cardValue(p1 === 'A' ? p2 : p1)}|${d}`
+  return `H${cardValue(p1) + cardValue(p2)}|${d}`
 }
+
+// Every two-card hand vs every dealer card (13 x 13 x 13 = 2197), each equally likely like random cards.
+const ALL = RANKS.flatMap((a) => RANKS.flatMap((b) => RANKS.map((d) => ({ a, b, d, level: difficulty(a, b, d), key: situationKey(a, b, d) }))))
+
+/** How many different situations a mode has (so you know when you've seen them all). */
+export const situationCount = (mode: Mode) => new Set(ALL.filter((h) => MODES[mode].allowed.includes(h.level)).map((h) => h.key)).size
+
+/**
+ * Deal a hand that fits the mode and isn't a situation from `seen`. Hands are picked with the same odds
+ * as random cards (in Mix, easy hands count less so they don't dominate). Returns null when every
+ * situation of this mode is in `seen`.
+ */
+export function dealFresh(mode: Mode, seen: Set<string>): Hand | null {
+  const allowed = MODES[mode].allowed
+  const pool = ALL.filter((h) => allowed.includes(h.level) && !seen.has(h.key))
+  if (!pool.length) return null
+  const weight = (h: (typeof ALL)[number]) => (mode === 'mix' && h.level === 'easy' ? 0.4 : 1) // fewer no-brainers
+  let r = Math.random() * pool.reduce((n, h) => n + weight(h), 0)
+  const pick = pool.find((h) => (r -= weight(h)) <= 0) ?? pool[pool.length - 1]
+  const suit = () => SUITS[Math.floor(Math.random() * SUITS.length)]
+  const p1: Card = { rank: pick.a, suit: suit() }, p2: Card = { rank: pick.b, suit: suit() }, dealer: Card = { rank: pick.d, suit: suit() }
+  return { p1, p2, dealer, level: pick.level, best: bestMove(pick.a, pick.b, pick.d), ...draws() }
+}
+
+/** Any hand for the mode (used at the start). */
+export const deal = (mode: Mode): Hand => dealFresh(mode, new Set())!
 
 /** Points like Lars's: right = 1 pof, a right Double/Split = 2, blackjack = 3; wrong = Jilla. */
 export const ACTIONS: Record<Action, { label: string; emoji: string }> = {

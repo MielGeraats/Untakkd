@@ -100,3 +100,26 @@ body {
   .confetti { display: none; }
   .pop-in { animation: none; }
 }
+
+/* Hit or Stand: cards dealt onto the table */
+@keyframes card-deal {
+  from { transform: translate(60px, -40px) rotate(18deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.card-deal { animation: card-deal 0.4s ease-out both; }
+/* the dealer's hidden card: lies face down (green back) until its turn, then flips over */
+@keyframes card-flip {
+  0% { transform: rotateY(0); background: repeating-linear-gradient(45deg, #4f9a4a 0 6px, #3f7a3b 6px 12px); color: transparent; }
+  50% { transform: rotateY(90deg); background: repeating-linear-gradient(45deg, #4f9a4a 0 6px, #3f7a3b 6px 12px); color: transparent; }
+  51% { transform: rotateY(90deg); }
+  100% { transform: rotateY(0); }
+}
+.card-flip { animation: card-flip 0.5s ease-out both; }
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-in { animation: fade-in 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .card-deal, .card-flip, .fade-in { animation: none; }
+}

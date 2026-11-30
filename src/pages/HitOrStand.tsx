@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from '../components/Icons'
 import {
-  ACTIONS, DIFFICULTY, MODES, deal, handName, isBlackjack, playOut,
+  ACTIONS, DIFFICULTY, MODES, dealFresh, handName, isBlackjack, playOut, situationCount, situationKey, total,
   type Action, type Card, type Hand, type Mode, type PlayOut,
 } from '../lib/hitorstand'
 
@@ -16,7 +16,10 @@ const load = (): Saved => {
 
 export function HitOrStand() {
   const [saved, setSaved] = useState(load)
-  const [hand, setHand] = useState<Hand>(() => deal(saved.mode))
+  // situations you've had this session; none comes back until you've had them all
+  const [seen, setSeen] = useState<Set<string>>(new Set())
+  const [hand, setHand] = useState<Hand>(() => dealFresh(saved.mode, new Set())!)
+  const [roundDone, setRoundDone] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [score, setScore] = useState({ right: 0, wrong: 0, streak: 0 })
   useEffect(() => { localStorage.setItem(STORAGE, JSON.stringify(saved)) }, [saved])
@@ -35,8 +38,23 @@ export function HitOrStand() {
     })
     navigator.vibrate?.(right ? 30 : [60, 40, 60])
   }
-  const next = (mode = saved.mode) => { setHand(deal(mode)); setResult(null) }
-  const setMode = (mode: Mode) => { setSaved((v) => ({ ...v, mode })); next(mode) }
+  const keyOf = (h: Hand) => situationKey(h.p1.rank, h.p2.rank, h.dealer.rank)
+  function next(mode = saved.mode, fresh = false) {
+    const had = fresh ? new Set([keyOf(hand)]) : new Set([...seen, keyOf(hand)])
+    let h = dealFresh(mode, had)
+    let done = false
+    if (!h) { // seen everything: start over, but never the same one twice in a row
+      done = true
+      h = dealFresh(mode, new Set([keyOf(hand)]))!
+      setSeen(new Set())
+    } else {
+      setSeen(had)
+    }
+    setRoundDone(done)
+    setHand(h)
+    setResult(null)
+  }
+  const setMode = (mode: Mode) => { setSaved((v) => ({ ...v, mode })); next(mode, true) }
 
   const lvl = DIFFICULTY[hand.level]
 
@@ -53,6 +71,10 @@ export function HitOrStand() {
           </button>
         ))}
       </div>
+
+      <p className="-mt-2 text-center text-xs font-bold text-leaf-800/50">
+        {roundDone ? `🎉 Alle ${situationCount(saved.mode)} situaties gehad! Ze komen nu opnieuw.` : `${seen.size + 1} / ${situationCount(saved.mode)} situaties gezien`}
+      </p>
 
       {/* the table */}
       <section className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-leaf-700 to-leaf-900 p-5 text-white shadow-lg">
@@ -141,17 +163,30 @@ function PlayingCard({ c }: { c: Card }) {
 }
 
 const OUTCOME = {
-  win: { text: 'Gewonnen', className: 'text-leaf-700' },
-  blackjack: { text: 'Blackjack!', className: 'text-amber-500' },
-  push: { text: 'Gelijkspel', className: 'text-leaf-800/60' },
-  lose: { text: 'Verloren', className: 'text-red-600' },
+  win: { text: 'Gewonnen', className: 'bg-leaf-500 text-white' },
+  blackjack: { text: 'Blackjack!', className: 'bg-amber-400 text-white' },
+  push: { text: 'Gelijk', className: 'bg-white/80 text-leaf-900' },
+  lose: { text: 'Verloren', className: 'bg-red-500 text-white' },
 } as const
 
-/** "How it would have ended": the dealer's cards, your move played out, and the book's move with the same cards. */
+const STEP = 0.55 // seconds between dealt cards
+
+/**
+ * "How it would have ended", dealt out like at a real table: your extra cards first, then the dealer
+ * flips his hidden card and draws. Results show once everything is on the table.
+ */
 function PlayOutView({ hand, result }: { hand: Hand; result: Result }) {
   const mine = playOut(hand, result.picked)
   const book = result.right ? null : playOut(hand, hand.best)
   const d = mine.dealer
+
+  // timeline: player's extra cards (the longest of yours / the book's), then hole card, then dealer hits
+  const extra = (p: PlayOut) => Math.max(...p.hands.map((h, i) => h.cards.length - (p.hands.length > 1 ? 1 : 2) + i))
+  const playerSteps = Math.max(extra(mine), book ? extra(book) : 0, 0)
+  const holeAt = 0.3 + playerSteps * STEP
+  const dealerDone = holeAt + (d.cards.length - 1) * STEP
+  const revealAt = dealerDone + 0.25
+
   const verdict = result.picked === null ? null
     : result.right ? (mine.net > 0 ? 'Boekje gevolgd én gewonnen. Lekker.' : mine.net < 0 ? 'Boekje gevolgd, toch verloren. Zo gaat gokken 🤷' : 'Boekje gevolgd, gelijkspel.')
     : book && book.net > mine.net ? 'Had je maar naar het boekje geluisterd 📖'
@@ -159,39 +194,68 @@ function PlayOutView({ hand, result }: { hand: Hand; result: Result }) {
     : 'Deze keer maakte het niks uit, maar op de lange duur wint het boekje.'
 
   return (
-    <div className="mt-4 space-y-2 rounded-2xl bg-white/80 p-3 text-left text-sm">
-      <p className="text-center text-xs font-black uppercase tracking-wide text-leaf-800/50">🎴 Zo was het afgelopen</p>
-      <Row label="Dealer" cards={d.cards} note={d.blackjack ? 'Blackjack' : d.bust ? `${d.sum} · kapot! 💥` : String(d.sum)} />
-      <Line label={result.picked ? `Jij (${ACTIONS[result.picked].label})` : 'Jij'} play={mine} />
-      {book && <Line label={`Boekje (${ACTIONS[hand.best].label})`} play={book} />}
-      {verdict && <p className="pt-1 text-center font-bold text-leaf-900">{verdict}</p>}
+    <div className="mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-leaf-700 to-leaf-900 p-4 text-left text-white">
+      <p className="text-center text-xs font-black uppercase tracking-widest text-white/60">🎴 Zo was het afgelopen</p>
+
+      <Seat label="Dealer" score={d.blackjack ? 'Blackjack' : d.bust ? `${d.sum} 💥` : String(d.sum)} scoreAt={revealAt}
+        badge={d.bust ? { text: 'Kapot!', className: 'bg-red-500 text-white' } : undefined}>
+        <DealtCard c={d.cards[0]} at={0} />
+        <DealtCard c={d.cards[1]} at={holeAt} flip />
+        {d.cards.slice(2).map((c, i) => <DealtCard key={i} c={c} at={holeAt + (i + 1) * STEP} />)}
+      </Seat>
+
+      <Hands label={result.picked ? `Jij · ${ACTIONS[result.picked].label}` : 'Jij'} play={mine} revealAt={revealAt} />
+      {book && <Hands label={`Boekje · ${ACTIONS[hand.best].label}`} play={book} revealAt={revealAt} dim />}
+
+      {verdict && (
+        <p className="fade-in mt-3 rounded-2xl bg-white/10 px-3 py-2 text-center text-sm font-bold" style={{ animationDelay: `${revealAt + 0.2}s` }}>
+          {verdict}
+        </p>
+      )}
     </div>
   )
 }
 
-function Line({ label, play }: { label: string; play: PlayOut }) {
+function Hands({ label, play, revealAt, dim }: { label: string; play: PlayOut; revealAt: number; dim?: boolean }) {
+  const split = play.hands.length > 1
   return (
     <>
-      {play.hands.map((h, i) => (
-        <Row key={i} label={play.hands.length > 1 ? `${label} · hand ${i + 1}` : label} cards={h.cards}
-          note={<>{h.bust ? `${h.sum} · kapot` : h.sum}{h.bet > 1 && ' · 2× inzet'} · <span className={`font-black ${OUTCOME[h.outcome].className}`}>{OUTCOME[h.outcome].text}</span></>} />
+      {play.hands.map((h, hi) => (
+        <Seat key={hi} label={split ? `${label} · ${hi + 1}` : label} dim={dim} scoreAt={revealAt}
+          score={`${total(h.cards).sum}${h.bust ? ' 💥' : ''}${h.bet > 1 ? ' · 2×' : ''}`} badge={OUTCOME[h.outcome]}>
+          {h.cards.map((c, i) => {
+            const first = split ? 1 : 2 // cards already on the table before the play-out
+            return <DealtCard key={i} c={c} at={i < first ? 0 : 0.3 + (i - first + hi) * STEP} />
+          })}
+        </Seat>
       ))}
     </>
   )
 }
 
-function Row({ label, cards, note }: { label: string; cards: Card[]; note: ReactNode }) {
+function Seat({ label, children, score, scoreAt, badge, dim }: {
+  label: string; children: ReactNode; score: string; scoreAt: number; badge?: { text: string; className: string }; dim?: boolean
+}) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-24 shrink-0 text-xs font-bold text-leaf-800/60">{label}</span>
-      <span className="flex flex-wrap gap-1">
-        {cards.map((c, i) => (
-          <span key={i} className={`rounded-md border border-leaf-200 bg-white px-1.5 py-0.5 text-xs font-black ${c.suit === '♥' || c.suit === '♦' ? 'text-red-600' : 'text-leaf-950'}`}>
-            {c.rank}{c.suit}
-          </span>
-        ))}
-      </span>
-      <span className="ml-auto shrink-0 text-xs font-bold">{note}</span>
+    <div className={`mt-3 ${dim ? 'opacity-80' : ''}`}>
+      <div className="mb-1 flex items-center gap-2">
+        <span className="text-xs font-black uppercase tracking-wide text-white/70">{label}</span>
+        <span className="fade-in ml-auto text-sm font-black" style={{ animationDelay: `${scoreAt}s` }}>{score}</span>
+        {badge && <span className={`fade-in rounded-full px-2 py-0.5 text-[11px] font-black ${badge.className}`} style={{ animationDelay: `${scoreAt + 0.1}s` }}>{badge.text}</span>}
+      </div>
+      <div className="flex min-h-16 flex-wrap gap-1.5">{children}</div>
     </div>
+  )
+}
+
+/** A card sliding onto the table at `at` seconds (or flipping over, for the dealer's hidden card). */
+function DealtCard({ c, at, flip }: { c: Card; at: number; flip?: boolean }) {
+  const red = c.suit === '♥' || c.suit === '♦'
+  return (
+    <span className={`${at === 0 ? '' : flip ? 'card-flip' : 'card-deal'} flex h-16 w-11 flex-col justify-between rounded-lg bg-white p-1 shadow-md ${red ? 'text-red-600' : 'text-leaf-950'}`}
+      style={at ? { animationDelay: `${at}s` } : undefined}>
+      <span className="text-sm font-black leading-none">{c.rank}</span>
+      <span className="text-center text-lg leading-none">{c.suit}</span>
+    </span>
   )
 }
