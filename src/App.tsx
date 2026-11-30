@@ -8,6 +8,7 @@ import { isConfigured, supabase } from './lib/supabase'
 import { canSeeBaapring } from './lib/baapring'
 import { canSeeHitOrStand, visibleGames } from './lib/games'
 import { Games } from './pages/Games'
+import { WhatsNew } from './pages/WhatsNew'
 import { HitOrStand } from './pages/HitOrStand'
 import { Agenda } from './pages/Agenda'
 import { AgendaDetail } from './pages/AgendaDetail'
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="shop/:name" element={<PlaceDetail kind="shop" key="shop" />} />
         <Route path="settings" element={<Settings />} />
         <Route path="meldingen" element={<Notifications />} />
+        <Route path="nieuw" element={<WhatsNew />} />
         <Route path="agenda" element={<Agenda />} />
         <Route path="agenda/nieuw" element={<AgendaNew key="new" />} />
         <Route path="agenda/:id" element={<AgendaDetail />} />

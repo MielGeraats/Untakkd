@@ -17,3 +17,7 @@ export const GAMES: { id: string; emoji: string; name: string; desc: string; pat
 ]
 
 export const visibleGames = (me: Viewer) => GAMES.filter((g) => g.visible(me))
+
+/** Game badges stay hidden for people who can't see that game yet (test phase). */
+export const badgeVisible = (me: Viewer, badgeId: string) =>
+  (!badgeId.startsWith('ring-') || canSeeBaapring(me)) && (!badgeId.startsWith('hos-') || canSeeHitOrStand(me))

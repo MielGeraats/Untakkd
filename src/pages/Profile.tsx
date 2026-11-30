@@ -9,7 +9,9 @@ import { Empty, Spinner } from '../components/Spinner'
 import { Stars } from '../components/Stars'
 import { useMe } from '../lib/auth'
 import { methodInfo } from '../lib/constants'
-import { canSeeBaapring, fetchCareers, type Career } from '../lib/baapring'
+import { canSeeBaapring, fetchCareers, fetchElo, type Career, type Rating } from '../lib/baapring'
+import { badgeVisible, canSeeHitOrStand } from '../lib/games'
+import { fetchHosStats, type HosStats } from '../lib/hosStats'
 import { placeUrl } from '../lib/places'
 import { getRolledCount } from '../lib/rolls'
 import { relationTo, splitFriendships, useFriendships } from '../lib/friends'
@@ -31,6 +33,7 @@ export function ProfilePage() {
   const [rolled, setRolled] = useState(0)
   const [isoRolled, setIsoRolled] = useState(0)
   const [career, setCareer] = useState<Career | null>(null)
+  const [hos, setHos] = useState<HosStats | null>(null)
   const [tab, setTab] = useState<Tab>('activity')
 
   const [statsError, setStatsError] = useState('')
@@ -59,13 +62,15 @@ export function ProfilePage() {
       getRolledCount(user.id),
       getRolledCount(user.id, true),
       canSeeBaapring(me) ? fetchCareers([user.id]).catch(() => new Map<string, Career>()) : Promise.resolve(new Map<string, Career>()), // De Baapring
-    ]).then(([a, b, iso, c]) => {
+      canSeeHitOrStand(me) ? fetchHosStats([user.id]).catch(() => new Map<string, HosStats>()) : Promise.resolve(new Map<string, HosStats>()),
+    ]).then(([a, b, iso, c, h]) => {
       if (stale) return
       if (a.error) setStatsError(a.error.message)
       setStatsData(((a.data ?? []) as unknown[]).map(normalizeCheckin))
       setRolled(b)
       setIsoRolled(iso)
       setCareer(c.get(user.id) ?? null)
+      setHos(h.get(user.id) ?? null)
     })
     return () => { stale = true }
   }, [user])
@@ -104,10 +109,10 @@ export function ProfilePage() {
   // When you can see the full check-ins (your own profile or a friend's), count from those, so the
   // stats always match the Activiteit tab. Everyone else gets the public stats.
   const source = canSee && checkins ? checkins : statsData
-  const stats = useMemo(() => (source ? computeStats(source, rolled, career ?? undefined, isoRolled) : null), [source, rolled, career, isoRolled])
+  const stats = useMemo(() => (source ? computeStats(source, rolled, career ?? undefined, isoRolled, hos ?? undefined) : null), [source, rolled, career, isoRolled, hos])
   const special = useMemo(() => specialBadges(user?.special_badges), [user])
   const badges = useMemo(() => {
-    const list = (stats ? computeBadges(stats) : []).filter((b) => canSeeBaapring(me) || !b.id.startsWith('ring-'))
+    const list = (stats ? computeBadges(stats) : []).filter((b) => badgeVisible(me, b.id))
     // earned first (highest level first), then the ones you're closest to
     const progress = (b: Badge) => (b.next ? (b.current - b.from) / (b.next - b.from) : 1)
     const sorted = [...list].sort((a, b) => Number(b.earned) - Number(a.earned) || b.level - a.level || progress(b) - progress(a))
@@ -190,7 +195,7 @@ export function ProfilePage() {
               : <div className="space-y-4">{checkins.map((c) => <CheckinCard key={c.id} c={c} />)}</div>
           )}
 
-          {shownTab === 'stats' && <>{career && <RingCard c={career} />}<StatsView stats={stats} /></>}
+          {shownTab === 'stats' && <>{career && user && <RingCard c={career} uid={user.id} />}{hos && hos.hands > 0 && <HosCard h={hos} />}<StatsView stats={stats} /></>}
 
           {shownTab === 'friends' && <FriendsOf user={user} isMe={relation.kind === 'self'} />}
 
@@ -344,7 +349,8 @@ function FriendsOf({ user, isMe }: { user: Profile; isMe: boolean }) {
 }
 
 function BadgeCard({ b }: { b: Badge }) {
-  const pct = b.next ? ((b.current - b.from) / (b.next - b.from)) * 100 : 100
+  // the bar shows the same as the text under it: current / next (e.g. 3 / 10 = 30%)
+  const pct = b.next ? Math.min(100, (b.current / b.next) * 100) : 100
   const maxed = b.earned && !b.next
   return (
     <div className={`card relative p-4 ${b.special ? 'border-amber-300 bg-gradient-to-br from-amber-100 to-white' : b.earned ? '' : 'opacity-55'}`}>
@@ -372,15 +378,38 @@ function BadgeCard({ b }: { b: Badge }) {
 }
 
 /** De Baapring career on the profile. */
-function RingCard({ c }: { c: Career }) {
+function RingCard({ c, uid }: { c: Career; uid: string }) {
+  const [rating, setRating] = useState<Rating | null>(null)
+  useEffect(() => { fetchElo().then((r) => setRating(r.ratings.get(uid) ?? null)).catch(() => {}) }, [uid])
   return (
     <Link to="/baapring" className="card mb-3 block border-amber-300 bg-gradient-to-br from-amber-50 to-white p-4">
       <div className="flex items-center justify-between">
         <p className="font-black">💍 De Baapring</p>
-        <p className="text-sm font-black text-amber-600">ELO {Math.round(c.elo)}</p>
+        <p className="text-sm font-black text-amber-600">{rating ? <>ELO {Math.round(rating.elo)} <span className="text-xs text-leaf-800/50">(top {Math.round(rating.peak)})</span></> : 'ELO …'}</p>
       </div>
       <div className="mt-3 grid grid-cols-5 gap-1 text-center">
         {[[c.games, 'potjes'], [c.poffen, 'poffen'], [c.bouncers, 'bouncers'], [c.palindromen, 'palindr.'], [c.jillas, 'jilla']].map(([v, l]) => (
+          <div key={l} className="rounded-xl bg-white/70 py-1.5">
+            <p className="font-black text-leaf-700">{v}</p>
+            <p className="text-[10px] font-bold uppercase text-leaf-800/50">{l}</p>
+          </div>
+        ))}
+      </div>
+    </Link>
+  )
+}
+
+/** Hit or Stand on the profile. */
+function HosCard({ h }: { h: HosStats }) {
+  const pct = h.hands ? Math.round((h.right_answers / h.hands) * 100) : 0
+  return (
+    <Link to="/hitorstand" className="card mb-3 block border-leaf-300 bg-gradient-to-br from-leaf-100 to-white p-4">
+      <div className="flex items-center justify-between">
+        <p className="font-black">🃏 Hit or Stand</p>
+        <p className="text-sm font-black text-leaf-700">{pct}% goed</p>
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-1 text-center">
+        {[[h.hands, 'handen'], [h.best_streak, 'beste reeks'], [h.pro_right, 'pro goed'], [h.blackjacks, 'blackjacks']].map(([v, l]) => (
           <div key={l} className="rounded-xl bg-white/70 py-1.5">
             <p className="font-black text-leaf-700">{v}</p>
             <p className="text-[10px] font-bold uppercase text-leaf-800/50">{l}</p>

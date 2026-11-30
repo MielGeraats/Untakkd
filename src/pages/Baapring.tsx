@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { BaapringLogo } from '../components/BaapringLogo'
+import { PlayerOrder } from '../components/PlayerOrder'
 import { ErrorBox } from '../components/BugNote'
-import { ChevronLeft, XIcon } from '../components/Icons'
+import { ChevronLeft } from '../components/Icons'
 import { useMe } from '../lib/auth'
 import {
-  BONUSES, BONUS_CHANCE, BUILT_IN, EMPTY_SCORE, MAASTRICHT, elo, fetchCareers, fetchCustomCategories, randomLetter,
-  type Bonus, type Career, type CustomCategory, type Score,
+  BONUSES, BONUS_CHANCE, BUILT_IN, EMPTY_SCORE, ELO_START, MAASTRICHT, fetchCareers, fetchCustomCategories, fetchElo, points, randomLetter,
+  type Bonus, type Career, type CustomCategory, type Rating, type Score,
 } from '../lib/baapring'
 import { splitFriendships, useFriendships } from '../lib/friends'
 import { supabase } from '../lib/supabase'
@@ -17,7 +18,7 @@ import type { Profile } from '../lib/types'
 // Game state (kept in localStorage so a locked phone or reload doesn't end the game)
 // ---------------------------------------------------------------------------
 
-type Settings = { seconds: number; maastricht: boolean; bonuses: boolean; custom: 'mix' | 'only' | 'off' }
+type Settings = { seconds: number; maastricht: boolean; bonuses: boolean; custom: 'mix' | 'only' | 'off'; casual?: boolean }
 type Seat = { key: string; userId?: string; name: string; profile?: Profile; inJilla: boolean; score: Score }
 type Phase = 'letter' | 'turn' | 'jilla' | 'done'
 type Game = {
@@ -104,7 +105,6 @@ function Lobby({ onStart }: { onStart: (g: Game) => void }) {
   const { rows, loading } = useFriendships()
   const friends = useMemo(() => splitFriendships(rows, me.id).friends, [rows, me.id])
   const [seats, setSeats] = useState<Seat[]>(() => [{ key: `u:${me.id}`, userId: me.id, name: me.display_name || me.username || 'Ik', profile: me, inJilla: false, score: EMPTY_SCORE }])
-  const [guest, setGuest] = useState('')
   const [settings, setSettings] = useState<Settings>(() => {
     try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(`${STORAGE}:settings`) ?? '{}') } } catch { return DEFAULT_SETTINGS }
   })
@@ -119,22 +119,6 @@ function Lobby({ onStart }: { onStart: (g: Game) => void }) {
 
   useEffect(() => { localStorage.setItem(`${STORAGE}:settings`, JSON.stringify(settings)) }, [settings])
   useEffect(() => { fetchCustomCategories().then(setCustomAll).catch(() => setCustomAll([])) }, [])
-
-  const taken = new Set(seats.map((s) => s.key))
-  const addFriend = (p: Profile) => setSeats((s) => [...s, { key: `u:${p.id}`, userId: p.id, name: p.display_name || p.username || '?', profile: p, inJilla: false, score: EMPTY_SCORE }])
-  const addGuest = () => {
-    const name = guest.trim().slice(0, 40)
-    if (!name || taken.has(`g:${name.toLowerCase()}`)) return
-    setSeats((s) => [...s, { key: `g:${name.toLowerCase()}`, name, inJilla: false, score: EMPTY_SCORE }])
-    setGuest('')
-  }
-  const move = (i: number, d: -1 | 1) => setSeats((s) => {
-    const a = [...s]
-    const j = i + d
-    if (j < 0 || j >= a.length) return s
-    ;[a[i], a[j]] = [a[j], a[i]]
-    return a
-  })
 
   function start() {
     if (seats.length < 2) return setError('Je hebt minstens 2 spelers nodig. Alleen blowen is ook maar niks.')
@@ -172,38 +156,8 @@ function Lobby({ onStart }: { onStart: (g: Game) => void }) {
 
       <section className="card p-4">
         <h2 className="mb-2 font-black">👥 Spelers <span className="text-sm font-bold text-leaf-800/50">(in zitvolgorde)</span></h2>
-        <ol className="space-y-1.5">
-          {seats.map((s, i) => (
-            <li key={s.key} className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-2 py-1.5">
-              <span className="w-5 text-center text-sm font-black text-leaf-500">{i + 1}</span>
-              {s.profile ? <Avatar profile={s.profile} size="sm" /> : <span className="flex size-9 items-center justify-center rounded-full bg-white text-lg">✍️</span>}
-              <span className="min-w-0 flex-1 truncate font-bold">{s.name}{s.userId === me.id && ' (jij)'}</span>
-              <button type="button" aria-label="Omhoog" onClick={() => move(i, -1)} className="btn btn-ghost btn-sm px-2" disabled={i === 0}>↑</button>
-              <button type="button" aria-label="Omlaag" onClick={() => move(i, 1)} className="btn btn-ghost btn-sm px-2" disabled={i === seats.length - 1}>↓</button>
-              <button type="button" aria-label="Weghalen" onClick={() => setSeats((x) => x.filter((y) => y.key !== s.key))} className="btn btn-ghost btn-sm px-2">
-                <XIcon className="size-4" />
-              </button>
-            </li>
-          ))}
-        </ol>
-
-        {!loading && friends.some((f) => !taken.has(`u:${f.id}`)) && (
-          <div className="mt-3">
-            <p className="label">Maten toevoegen</p>
-            <div className="flex flex-wrap gap-2">
-              {friends.filter((f) => !taken.has(`u:${f.id}`)).map((f) => (
-                <button key={f.id} type="button" onClick={() => addFriend(f)} className="chip chip-off">
-                  <Avatar profile={f} size="xs" /> {f.display_name || f.username}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="mt-3 flex gap-2">
-          <input className="input py-2.5" placeholder="Gast zonder account…" maxLength={40} value={guest}
-            onChange={(e) => setGuest(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addGuest() } }} />
-          <button type="button" className="btn btn-soft" onClick={addGuest} disabled={!guest.trim()}>＋</button>
-        </div>
+        <PlayerOrder players={seats} setPlayers={setSeats} friends={friends} meId={me.id} friendsLoading={loading}
+          make={(p) => ({ ...p, inJilla: false, score: EMPTY_SCORE })} />
       </section>
 
       <section className="card space-y-3 p-4">
@@ -215,6 +169,7 @@ function Lobby({ onStart }: { onStart: (g: Game) => void }) {
         </div>
         <Toggle on={settings.bonuses} onChange={(v) => setSettings({ ...settings, bonuses: v })} label="⚡ Bonuskaarten" />
         <Toggle on={settings.maastricht} onChange={(v) => setSettings({ ...settings, maastricht: v })} label="🏰 Maastricht-modus (Maas-vragen erbij)" />
+        <Toggle on={Boolean(settings.casual)} onChange={(v) => setSettings({ ...settings, casual: v })} label="🥓 Voor spek en bonen (telt niet mee voor ELO en stats)" />
         <div>
           <p className="label">✍️ Eigen vragen van jullie crew ({custom.length})</p>
           <div className="flex flex-wrap gap-2">
@@ -247,35 +202,64 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 function Leaderboard({ ids, profiles }: { ids: string[]; profiles: Profile[] }) {
-  const [careers, setCareers] = useState<Map<string, Career> | null>(null)
+  const [elo, setElo] = useState<Map<string, Rating> | null>(null)
+  const [careers, setCareers] = useState<Map<string, Career>>(new Map())
   const [error, setError] = useState('')
   const key = ids.join(',')
   useEffect(() => {
-    fetchCareers(key.split(',').filter(Boolean)).then(setCareers).catch((e) => setError(e.message))
+    fetchElo().then((r) => setElo(r.ratings)).catch((e) => setError(e.message))
+    fetchCareers(key.split(',').filter(Boolean)).then(setCareers).catch(() => {})
   }, [key])
 
   if (error) return <ErrorBox>Ranglijst laden lukt niet: {error}</ErrorBox>
-  if (!careers) return null
-  const ranked = profiles.filter((p) => careers.has(p.id)).map((p) => ({ p, c: careers.get(p.id)! })).sort((a, b) => b.c.elo - a.c.elo)
+  if (!elo) return null
+  const ranked = profiles.filter((p) => elo.has(p.id)).map((p) => ({ p, r: elo.get(p.id)! })).sort((a, b) => b.r.elo - a.r.elo)
   if (!ranked.length) return <p className="text-center text-sm text-leaf-800/50">Nog geen potjes gespeeld. Wie wordt de eerste Ringmeester? 👑</p>
 
   return (
     <section className="card p-4">
       <h2 className="mb-3 font-black">🏆 Ranglijst van je crew</h2>
       <ol className="space-y-2">
-        {ranked.map(({ p, c }, i) => (
+        {ranked.map(({ p, r }, i) => (
           <li key={p.id} className="flex items-center gap-3 text-sm">
             <span className="w-6 text-center font-black text-leaf-500">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
             <Link to={`/u/${p.username}`} className="flex min-w-0 flex-1 items-center gap-2 font-bold hover:underline">
               <Avatar profile={p} size="xs" /> <span className="truncate">{p.display_name || p.username}</span>
             </Link>
-            <span className="text-xs font-bold text-leaf-800/50">{c.games} potjes · {c.jillas} jilla</span>
-            <span className="w-12 text-right font-black text-leaf-700">{Math.round(c.elo)}</span>
+            <span className="text-xs font-bold text-leaf-800/50">{r.games} potjes · {careers.get(p.id)?.jillas ?? 0} jilla</span>
+            <Delta d={r.last} />
+            <span className="w-12 text-right font-black text-leaf-700">{Math.round(r.elo)}</span>
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-[11px] text-leaf-800/45">ELO: 100 + poffen ×4,2 + bouncers ×4,1 + palindromen ×9,9 − jilla’s ×20,4</p>
+      <EloUitleg />
     </section>
+  )
+}
+
+/** +18 in green, −7 in red. */
+export function Delta({ d }: { d: number }) {
+  const n = Math.round(d)
+  if (!n) return <span className="w-9 text-right text-xs font-bold text-leaf-800/40">±0</span>
+  return <span className={`w-9 text-right text-xs font-black ${n > 0 ? 'text-leaf-600' : 'text-red-500'}`}>{n > 0 ? `▲${n}` : `▼${-n}`}</span>
+}
+
+/** How the ELO works, in plain words. */
+export function EloUitleg() {
+  return (
+    <details className="mt-3 rounded-2xl bg-leaf-50 px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-bold text-leaf-700">ℹ️ Hoe werkt de ELO?</summary>
+      <div className="mt-2 space-y-1.5 text-leaf-900/80">
+        <p>🎯 <b>Net als bij schaken.</b> Iedereen begint op <b>{ELO_START}</b>.</p>
+        <p>🥊 Na elk potje word je vergeleken met <b>iedere andere speler</b> in dat potje: eindigde je boven of onder diegene?</p>
+        <p>📈 Win je van iemand die <b>sterker</b> is (hogere ELO), dan krijg je veel punten. Van iemand die zwakker is, maar een paar.</p>
+        <p>📉 Eindig je onder iemand die <b>zwakker</b> is, dan kost dat veel. Onder een topper eindigen kost bijna niks.</p>
+        <p>⚖️ Wat de één wint, verliezen de anderen. Vaak spelen alleen maakt je dus niet hoger, <b>goed</b> spelen wel.</p>
+        <p>🧮 De eindstand van een potje: poffen ×4,2 + bouncers ×4,1 + palindromen ×9,9 − Jilla’s ×20,4 (de formule van Lars).</p>
+        <p>🐣 Je eerste 5 potjes beweegt je ELO wat sneller, zodat je snel op je eigen niveau zit. Gasten tellen mee als tegenstander van {ELO_START}.</p>
+        <p>🥓 Potjes <b>voor spek en bonen</b> tellen niet mee.</p>
+      </div>
+    </details>
   )
 }
 
@@ -447,7 +431,9 @@ function Scoreboard({ seats, current }: { seats: Seat[]; current?: number }) {
 function Finish({ game, onClose, onBack }: { game: Game; onClose: () => void; onBack: () => void }) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [error, setError] = useState('')
-  const ranked = [...game.seats].sort((a, b) => elo(b.score) - elo(a.score))
+  const ranked = [...game.seats].sort((a, b) => points(b.score) - points(a.score))
+  const casual = Boolean(game.settings.casual)
+  const [deltas, setDeltas] = useState<Map<string, number> | null>(null)
   const played = game.seats.some((s) => s.score.beurten > 0)
 
   async function save() {
@@ -462,6 +448,7 @@ function Finish({ game, onClose, onBack }: { game: Game; onClose: () => void; on
       const { error: e2 } = await supabase.from('baapring_results').insert(rows)
       if (e2) throw e2
       setState('saved')
+      fetchElo().then((r) => setDeltas(r.deltas.get(g.id) ?? new Map())).catch(() => {})
     } catch (e) {
       setError(e && typeof e === 'object' && 'message' in e ? String((e as { message: string }).message) : 'Opslaan mislukt')
       setState('idle')
@@ -488,7 +475,8 @@ function Finish({ game, onClose, onBack }: { game: Game; onClose: () => void; on
               <span className="w-6 text-center font-black text-leaf-500">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
               <span className="min-w-0 flex-1 truncate font-bold">{s.name}</span>
               <span className="text-xs text-leaf-800/50">{s.score.poffen} pof · {s.score.bouncers}🔁 {s.score.palindromen}🪞 {s.score.jillas}❌</span>
-              <span className="w-10 text-right font-black text-leaf-700">{Math.round(elo(s.score))}</span>
+              <span className="w-10 text-right font-black text-leaf-700">{Math.round(points(s.score))}</span>
+              {deltas && s.userId && <Delta d={deltas.get(s.userId) ?? 0} />}
             </li>
           ))}
         </ol>
@@ -501,8 +489,8 @@ function Finish({ game, onClose, onBack }: { game: Game; onClose: () => void; on
 
       {ranked.length > 1 && (() => {
         // lowest score rolls the next one (everyone tied for last rolls together)
-        const low = Math.min(...ranked.map((s) => elo(s.score)))
-        const losers = ranked.filter((s) => elo(s.score) === low)
+        const low = Math.min(...ranked.map((s) => points(s.score)))
+        const losers = ranked.filter((s) => points(s.score) === low)
         return (
           <section className="card border-violet-300 bg-gradient-to-br from-violet-50 to-white p-5 text-center">
             <p className="text-4xl">🌀</p>
@@ -526,9 +514,16 @@ function Finish({ game, onClose, onBack }: { game: Game; onClose: () => void; on
       </a>
 
       {error && <ErrorBox>Opslaan mislukt: {error}</ErrorBox>}
-      {state === 'saved' ? (
+      {casual ? (
+        <>
+          <p className="text-center font-bold text-leaf-700">🥓 Potje voor spek en bonen: telt niet mee. Lekker gespeeld!</p>
+          <button type="button" onClick={onClose} className="btn btn-primary w-full py-3">Nieuw potje</button>
+          <button type="button" onClick={onBack} className="btn btn-ghost btn-sm w-full">↩️ Toch verder spelen</button>
+        </>
+      ) : state === 'saved' ? (
         <>
           <p className="text-center font-bold text-leaf-700">✓ Opgeslagen in ieders stats. Proost!</p>
+          {deltas && <EloUitleg />}
           <button type="button" onClick={onClose} className="btn btn-primary w-full py-3">Nieuw potje</button>
         </>
       ) : (

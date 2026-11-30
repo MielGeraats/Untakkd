@@ -1,4 +1,6 @@
 import { canSeeBaapring, fetchCareers, type Career } from './baapring'
+import { badgeVisible, canSeeHitOrStand } from './games'
+import { fetchHosStats, type HosStats } from './hosStats'
 import { CHECKIN_SELECT, normalizeCheckin } from './queries'
 import { getRolledCount } from './rolls'
 import { computeBadges, computeStats, specialBadges, type Badge } from './stats'
@@ -7,14 +9,15 @@ import type { Profile } from './types'
 
 /** All your badges right now (check-ins, rolling, De Baapring and the unique ones). */
 export async function myBadges(me: Profile): Promise<Badge[]> {
-  const [{ data }, rolled, iso, careers] = await Promise.all([
+  const [{ data }, rolled, iso, careers, hos] = await Promise.all([
     supabase.from('checkins').select(CHECKIN_SELECT).eq('user_id', me.id).order('created_at', { ascending: false }).limit(500),
     getRolledCount(me.id),
     getRolledCount(me.id, true),
     canSeeBaapring(me) ? fetchCareers([me.id]).catch(() => new Map<string, Career>()) : Promise.resolve(new Map<string, Career>()),
+    canSeeHitOrStand(me) ? fetchHosStats([me.id]).catch(() => new Map<string, HosStats>()) : Promise.resolve(new Map<string, HosStats>()),
   ])
-  const stats = computeStats((data ?? []).map(normalizeCheckin), rolled, careers.get(me.id), iso)
-  const list = computeBadges(stats).filter((b) => canSeeBaapring(me) || !b.id.startsWith('ring-'))
+  const stats = computeStats((data ?? []).map(normalizeCheckin), rolled, careers.get(me.id), iso, hos.get(me.id))
+  const list = computeBadges(stats).filter((b) => badgeVisible(me, b.id))
   return [...specialBadges(me.special_badges), ...list]
 }
 

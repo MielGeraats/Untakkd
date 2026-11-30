@@ -119,17 +119,20 @@ export const randomLetter = () => LETTERS[Math.floor(Math.random() * LETTERS.len
 export type Score = { poffen: number; beurten: number; bouncers: number; palindromen: number; jillas: number }
 export const EMPTY_SCORE: Score = { poffen: 0, beurten: 0, bouncers: 0, palindromen: 0, jillas: 0 }
 
-/** Lars's ELO formula: start at 100, poffen/bouncers/palindromes add, Jillas cost. Never below 0. */
-export const elo = (s: Score) => Math.max(0, 100 + s.poffen * 4.2 + s.bouncers * 4.1 + s.palindromen * 9.9 - s.jillas * 20.4)
+/**
+ * Points for one game, with Lars's weights: poffen ×4.2, bouncers ×4.1, palindromes ×9.9, Jillas −20.4.
+ * Decides the final standings of a game (and with that, the ELO).
+ */
+export const points = (s: Score) => s.poffen * 4.2 + s.bouncers * 4.1 + s.palindromen * 9.9 - s.jillas * 20.4
 
-export type Career = Score & { games: number; elo: number }
+export type Career = Score & { games: number }
 
 export const addScores = (a: Score, b: Score): Score => ({
   poffen: a.poffen + b.poffen, beurten: a.beurten + b.beurten, bouncers: a.bouncers + b.bouncers,
   palindromen: a.palindromen + b.palindromen, jillas: a.jillas + b.jillas,
 })
 
-/** Career totals per user from the saved games. */
+/** Career totals per user from the saved games (for stats and badges). */
 export async function fetchCareers(userIds: string[]): Promise<Map<string, Career>> {
   const out = new Map<string, Career>()
   if (!userIds.length) return out
@@ -137,11 +140,73 @@ export async function fetchCareers(userIds: string[]): Promise<Map<string, Caree
     .select('user_id, poffen, beurten, bouncers, palindromen, jillas').in('user_id', userIds)
   if (error) throw error
   for (const r of data ?? []) {
-    const cur = out.get(r.user_id) ?? { ...EMPTY_SCORE, games: 0, elo: 100 }
-    const sum = addScores(cur, r)
-    out.set(r.user_id, { ...sum, games: cur.games + 1, elo: elo(sum) })
+    const cur = out.get(r.user_id) ?? { ...EMPTY_SCORE, games: 0 }
+    out.set(r.user_id, { ...addScores(cur, r), games: cur.games + 1 })
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// ELO (like chess): everyone starts at 1000; after each game every player is compared with every other
+// player in that game. Finishing above someone stronger earns a lot, finishing below someone weaker
+// costs a lot. What one wins, the others lose.
+// ---------------------------------------------------------------------------
+
+export const ELO_START = 1000
+const K = 32 // how fast ratings move
+const K_NEW = 48 // a bit faster for your first 5 games, so new players find their level quickly
+
+export type EloRow = { game_id: number; played_at: string; user_id: string | null; guest_name: string | null } & Score
+export type Rating = { elo: number; games: number; peak: number; last: number }
+
+/**
+ * Replays every saved game in order. Guests play along at a fixed 1000 (they have no account to keep a rating).
+ * Returns everyone's rating and, per game, how much each player went up or down.
+ */
+export function computeElo(rows: EloRow[]) {
+  const ratings = new Map<string, Rating>()
+  const deltas = new Map<number, Map<string, number>>()
+  const games = new Map<number, EloRow[]>()
+  for (const r of rows) games.set(r.game_id, [...(games.get(r.game_id) ?? []), r])
+  const ordered = [...games.values()].sort((a, b) => a[0].played_at.localeCompare(b[0].played_at) || a[0].game_id - b[0].game_id)
+
+  for (const players of ordered) {
+    if (players.length < 2) continue
+    const ratingOf = (p: EloRow) => (p.user_id ? ratings.get(p.user_id)?.elo ?? ELO_START : ELO_START)
+    const before = players.map(ratingOf)
+    const pts = players.map(points)
+    const change = new Map<string, number>()
+    players.forEach((p, i) => {
+      if (!p.user_id) return
+      const played = ratings.get(p.user_id)?.games ?? 0
+      let sum = 0
+      players.forEach((_, j) => {
+        if (i === j) return
+        const expected = 1 / (1 + 10 ** ((before[j] - before[i]) / 400))
+        const actual = pts[i] > pts[j] ? 1 : pts[i] < pts[j] ? 0 : 0.5
+        sum += actual - expected
+      })
+      change.set(p.user_id, ((played < 5 ? K_NEW : K) / (players.length - 1)) * sum)
+    })
+    for (const [uid, d] of change) {
+      const cur = ratings.get(uid) ?? { elo: ELO_START, games: 0, peak: ELO_START, last: 0 }
+      const elo = cur.elo + d
+      ratings.set(uid, { elo, games: cur.games + 1, peak: Math.max(cur.peak, elo), last: d })
+    }
+    deltas.set(players[0].game_id, change)
+  }
+  return { ratings, deltas }
+}
+
+/** Every saved game (they're public, like the other stats), replayed into ratings. */
+export async function fetchElo() {
+  const { data, error } = await supabase.from('baapring_results')
+    .select('game_id, user_id, guest_name, poffen, beurten, bouncers, palindromen, jillas, game:baapring_games!inner(created_at)')
+    .limit(10000)
+  if (error) throw error
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: EloRow[] = (data ?? []).map((r: any) => ({ ...r, played_at: (Array.isArray(r.game) ? r.game[0] : r.game).created_at }))
+  return computeElo(rows)
 }
 
 // ---------------------------------------------------------------------------

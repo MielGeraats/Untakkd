@@ -8,6 +8,7 @@ import { fetchEvents, myInvite, type AgendaEvent } from '../lib/agenda'
 import { Empty, Spinner } from '../components/Spinner'
 import { useMe } from '../lib/auth'
 import { visibleGames } from '../lib/games'
+import { unseenUpdates } from '../lib/changelog'
 import { CHECKIN_SELECT, normalizeCheckin, withSessions } from '../lib/queries'
 import { supabase } from '../lib/supabase'
 import type { Checkin } from '../lib/types'
@@ -39,6 +40,7 @@ export function Feed() {
   return (
     <div>
       <InstallHint />
+      <NewStuff />
       <UpcomingPlans meId={me.id} />
       {visibleGames(me).length > 0 && <Link to="/spellen" className="card mb-4 flex items-center gap-3 border-amber-300 bg-gradient-to-r from-amber-50 to-white p-4 hover:bg-white">
         <span className="text-3xl">🎮</span>
@@ -99,5 +101,22 @@ function UpcomingPlans({ meId }: { meId: string }) {
       </div>
       {soon.map((e) => <EventCard key={e.id} e={e} meId={meId} onChange={load} />)}
     </section>
+  )
+}
+
+/** "✨ Nieuw in Untakkd" while there are updates you haven't looked at yet. */
+function NewStuff() {
+  const me = useMe()
+  const fresh = unseenUpdates(me)
+  if (!fresh.length) return null
+  return (
+    <Link to="/nieuw" className="card mb-4 flex items-center gap-3 border-orange-300 bg-gradient-to-r from-orange-50 to-white p-4 hover:bg-white">
+      <span className="text-3xl">✨</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-black">Nieuw in Untakkd</span>
+        <span className="block truncate text-sm text-leaf-800/60">{fresh[0].emoji} {fresh[0].title}{fresh.length > 1 ? ` + ${fresh.length - 1} meer` : ''}</span>
+      </span>
+      <span className="font-black text-orange-500">Bekijk →</span>
+    </Link>
   )
 }
