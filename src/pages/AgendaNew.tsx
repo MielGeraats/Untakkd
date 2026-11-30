@@ -106,11 +106,16 @@ export function AgendaNew() {
       }
       const { data: created, error } = await supabase.from('events').insert({ ...row, everyone }).select('id').single()
       if (error) throw error
+      // Every row needs the same fields: in a bulk insert, a field missing from one row becomes null, not the default.
+      const now = new Date().toISOString()
       const { error: e2 } = await supabase.from('event_invites').insert([
-        { event_id: created.id, user_id: me.id, status: 'going', responded_at: new Date().toISOString() },
-        ...invitees.map((user_id) => ({ event_id: created.id, user_id })),
+        { event_id: created.id, user_id: me.id, status: 'going', responded_at: now },
+        ...invitees.map((user_id) => ({ event_id: created.id, user_id, status: 'invited', responded_at: null })),
       ])
-      if (e2) throw e2
+      if (e2) {
+        await supabase.from('events').delete().eq('id', created.id) // don't leave a half-made plan behind
+        throw e2
+      }
       navigate(`/agenda/${created.id}`, { replace: true })
     } catch (e) {
       setError(e && typeof e === 'object' && 'message' in e ? `Er ging iets mis: ${(e as { message: string }).message}` : 'Er ging iets mis')
