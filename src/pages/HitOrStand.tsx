@@ -43,7 +43,7 @@ export function HitOrStand() {
   const [mine, setMine] = useState<HosStats | null>(null) // your saved totals
   const [crew, setCrew] = useState<Map<string, HosStats>>(new Map())
   const [celebrate, setCelebrate] = useState<Badge[]>([])
-  const [openPanel, setOpenPanel] = useState<'settings' | 'wallet' | 'stats' | null>(null) // one panel open at a time
+  const [openPanel, setOpenPanel] = useState<'wallet' | 'stats' | null>(null) // one panel open at a time
   // null = playing alone
   const [round, setRound] = useState<Round | null>(() => { try { return JSON.parse(localStorage.getItem(ROUND_KEY) ?? 'null') } catch { return null } })
   useEffect(() => { if (round) localStorage.setItem(ROUND_KEY, JSON.stringify(round)); else localStorage.removeItem(ROUND_KEY) }, [round])
@@ -175,8 +175,7 @@ export function HitOrStand() {
 
   const lvl = DIFFICULTY[hand.level]
 
-  const toggle = (k: 'settings' | 'wallet' | 'stats') => setOpenPanel((o) => (o === k ? null : k))
-  const settingsLine = [MODES[saved.mode].label, round ? '👥 Rondje' : '🙋 Alleen', betsOn ? 'inzet aan' : 'zonder inzet'].join(' · ')
+  const toggle = (k: 'wallet' | 'stats') => setOpenPanel((o) => (o === k ? null : k))
 
   return (
     <div className="space-y-3">
@@ -191,12 +190,10 @@ export function HitOrStand() {
             {bettor.userId === me.id && wallet?.can_claim && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-orange-500 ring-2 ring-white" aria-label="Dagelijkse toelage klaar" />}
           </button>
         )}
-        <button type="button" onClick={() => toggle('settings')} aria-label="Instellingen" aria-expanded={openPanel === 'settings'}
-          className={`rounded-full p-2 text-lg leading-none ${openPanel === 'settings' ? 'bg-leaf-200' : 'bg-white/70'}`}>⚙️</button>
       </div>
-      {openPanel !== 'settings' && <button type="button" onClick={() => toggle('settings')} className="-mt-2 text-xs font-bold text-leaf-800/50">{settingsLine}</button>}
 
-      {openPanel === 'settings' && (
+      {/* settings: always open */}
+      {(
         <section className="card space-y-3 p-3">
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setRound(null)} aria-pressed={!round}
@@ -249,16 +246,11 @@ export function HitOrStand() {
             : <span className="text-xs font-bold uppercase tracking-widest text-white/60">{handName(hand.p1.rank, hand.p2.rank)}</span>}
           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black ${lvl.className}`}>{lvl.emoji} {lvl.label}</span>
         </div>
-        <div className="mt-3 flex items-end justify-center gap-6">
-          <div className="text-center">
-            <PlayingCard c={hand.dealer} />
-            <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-white/60">Dealer</p>
-          </div>
-          <div className="text-center">
-            <div className="flex gap-1.5"><PlayingCard c={hand.p1} /><PlayingCard c={hand.p2} /></div>
-            <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-white/60">{playing ? handName(hand.p1.rank, hand.p2.rank) : 'Jij'}</p>
-          </div>
-        </div>
+        <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-widest text-white/60">Dealer</p>
+        <div className="mt-1 flex justify-center"><PlayingCard c={hand.dealer} /></div>
+        <p className="mt-4 text-center text-[11px] font-bold uppercase tracking-widest text-white/60">{playing ? playing.name : 'Jij'}</p>
+        <div className="mt-1 flex justify-center gap-1.5"><PlayingCard c={hand.p1} /><PlayingCard c={hand.p2} /></div>
+        {playing && <p className="mt-1 text-center text-xs font-bold text-white/70">{handName(hand.p1.rank, hand.p2.rank)}</p>}
       </section>
 
       {!result && broke && !keuken ? (

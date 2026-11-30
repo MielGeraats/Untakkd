@@ -80,7 +80,15 @@ export const BUILT_IN: string[] = [...LARS, ...GENERAL, ...WEED, ...NERD]
 // Bonus cards
 // ---------------------------------------------------------------------------
 
-export type BonusEffect = 'reverse' | 'skip' | 'half' | 'double'
+/**
+ * What the app does with a card. Cards without an effect are instructions for the group
+ * (act it out, sing it, ...): the app only shows them.
+ */
+export type BonusEffect =
+  | 'reverse' | 'skip' | 'half' | 'double' // change the turn order or the timer
+  | 'sniper' | 'onering' | 'nopass'          // something happens after a right answer
+  | 'freeze' | 'coin' | 'king' | 'duel'      // a button/tool on the card during the turn
+  | 'redwedding' | 'spice'                   // happens straight away when the card appears
 export type Bonus = { emoji: string; name: string; text: string; effect?: BonusEffect }
 
 export const BONUSES: Bonus[] = [
@@ -93,15 +101,15 @@ export const BONUSES: Bonus[] = [
   { emoji: '🔤', name: 'Spellingskampioen', text: 'Spel je antwoord letter voor letter.' },
   { emoji: '🐍', name: 'Sisseltong', text: 'Je antwoord moet in een accent naar keuze. Hoe slechter, hoe beter.' },
   { emoji: '🫂', name: 'Hulplijn', text: 'Je mag je linkerbuur om hulp vragen.' },
-  { emoji: '🎯', name: 'Sluipschutter', text: 'Bij een goed antwoord wijs je iemand aan die óók een pof neemt.' },
-  { emoji: '🧊', name: 'Bevroren', text: 'Niemand behalve jij mag praten tot je beurt voorbij is. Wie praat, neemt een pof.' },
-  { emoji: '🪙', name: 'Kop of munt', text: 'Gooi een munt. Kop: dubbele poffen bij goed. Munt: niks extra.' },
-  { emoji: '👑', name: 'Koning van de Ring', text: 'Verzin een nieuwe regel die de rest van het spel geldt.' },
-  { emoji: '⚔️', name: 'Duel', text: 'Daag iemand uit: wie het eerst een goed woord zegt, wint. Verliezer gaat Jilla.' },
-  { emoji: '💍', name: 'De Ene Ring', text: 'Goed antwoord? Dan bepaal jij wie er na jou aan de beurt is.' },
-  { emoji: '🧙', name: 'You shall not pass', text: 'Goed antwoord? Dan moet de volgende speler óók een woord uit deze categorie noemen.' },
-  { emoji: '🩸', name: 'Rode Bruiloft', text: 'Iedereen die nu in Jilla zit, is meteen weer vrij.' },
-  { emoji: '🏜️', name: 'The spice must flow', text: 'Iedereen neemt een pof. Ja, iedereen.' },
+  { emoji: '🎯', name: 'Sluipschutter', text: 'Bij een goed antwoord wijs je iemand aan die óók een pof neemt.', effect: 'sniper' },
+  { emoji: '🧊', name: 'Bevroren', text: 'Niemand behalve jij mag praten tot je beurt voorbij is. Wie praat, neemt een pof.', effect: 'freeze' },
+  { emoji: '🪙', name: 'Kop of munt', text: 'Gooi de munt. Kop: dubbele poffen bij goed. Munt: niks extra.', effect: 'coin' },
+  { emoji: '👑', name: 'Koning van de Ring', text: 'Verzin een nieuwe regel die de rest van het spel geldt.', effect: 'king' },
+  { emoji: '⚔️', name: 'Duel', text: 'Daag iemand uit: wie het eerst een goed woord zegt, wint. Verliezer gaat Jilla.', effect: 'duel' },
+  { emoji: '💍', name: 'De Ene Ring', text: 'Goed antwoord? Dan bepaal jij wie er na jou aan de beurt is.', effect: 'onering' },
+  { emoji: '🧙', name: 'You shall not pass', text: 'Goed antwoord? Dan moet de volgende speler óók een woord uit deze categorie noemen.', effect: 'nopass' },
+  { emoji: '🩸', name: 'Rode Bruiloft', text: 'Iedereen die nu in Jilla zit, is meteen weer vrij.', effect: 'redwedding' },
+  { emoji: '🏜️', name: 'The spice must flow', text: 'Iedereen neemt een pof. Ja, iedereen.', effect: 'spice' },
   { emoji: '🌌', name: 'Use the Force', text: 'Doe je ogen dicht tijdens je beurt.' },
   { emoji: '🪄', name: 'Expelliarmus', text: 'Wijs iemand aan die zijn telefoon de rest van de ronde moet wegleggen.' },
 ]
@@ -120,10 +128,11 @@ export type Score = { poffen: number; beurten: number; bouncers: number; palindr
 export const EMPTY_SCORE: Score = { poffen: 0, beurten: 0, bouncers: 0, palindromen: 0, jillas: 0 }
 
 /**
- * Points for one game, with Lars's weights: poffen ×4.2, bouncers ×4.1, palindromes ×9.9, Jillas −20.4.
+ * Points for one game: every pof 4.2, every bouncer 4.2 extra, every palindrome 4.2 extra, every Jilla −20.4.
+ * (Based on Lars's weights; bouncers and palindromes were made equal.)
  * Decides the final standings of a game (and with that, the ELO).
  */
-export const points = (s: Score) => s.poffen * 4.2 + s.bouncers * 4.1 + s.palindromen * 9.9 - s.jillas * 20.4
+export const points = (s: Score) => s.poffen * 4.2 + s.bouncers * 4.2 + s.palindromen * 4.2 - s.jillas * 20.4
 
 export type Career = Score & { games: number }
 

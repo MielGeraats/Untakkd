@@ -33,6 +33,12 @@ type Game = {
   allCategories: string[]
   settings: Settings
   turnId: number // changes every turn, restarts the timer
+  // bonus cards
+  rules?: string[] // 👑 rules made up during the game
+  coin?: 'kop' | 'munt' | null // 🪙 thrown this turn
+  pick?: 'sniper' | 'onering' | null // after a right answer: pick a player
+  duel?: number | null // ⚔️ opponent (seat index)
+  note?: string | null // what a card just did (🩸, 🏜️, 🧊)
 }
 
 const STORAGE = 'untakkd:baapring'
@@ -55,21 +61,48 @@ function draw(g: Game): Pick<Game, 'category' | 'pool' | 'bonus'> {
 }
 
 /** Move to the next player. People in Jilla sit out one turn (and are free again after). */
-function advance(g: Game): Game {
+function advance(g: Game, opts: { to?: number; keepCategory?: boolean } = {}): Game {
   const n = g.seats.length
   const seats = g.seats.map((s) => ({ ...s }))
   let dir = g.dir
   if (g.bonus?.effect === 'reverse') dir = (dir * -1) as 1 | -1
-  let skips = g.bonus?.effect === 'skip' ? 1 : 0
   let i = g.turn
-  for (let guard = 0; guard < n * 3; guard++) {
-    i = (i + dir + n) % n
-    if (seats[i].inJilla) { seats[i].inJilla = false; continue }
-    if (skips > 0) { skips--; continue }
-    break
+  if (opts.to !== undefined) { // 💍 De Ene Ring: you chose who's next
+    i = opts.to
+    seats[i].inJilla = false
+  } else {
+    let skips = g.bonus?.effect === 'skip' ? 1 : 0
+    for (let guard = 0; guard < n * 3; guard++) {
+      i = (i + dir + n) % n
+      if (seats[i].inJilla) { seats[i].inJilla = false; continue }
+      if (skips > 0) { skips--; continue }
+      break
+    }
   }
-  const next = { ...g, seats, dir, turn: i, phase: 'turn' as Phase, turnId: g.turnId + 1 }
-  return { ...next, ...draw(next) }
+  const next: Game = { ...g, seats, dir, turn: i, phase: 'turn', turnId: g.turnId + 1, coin: null, pick: null, duel: null, note: null }
+  // 🧙 You shall not pass: the next player gets the same category (and no new card)
+  const fresh = opts.keepCategory ? { category: g.category, pool: g.pool, bonus: null } : draw(next)
+  return applyInstant({ ...next, ...fresh })
+}
+
+/** Cards that do something the moment they appear. */
+function applyInstant(g: Game): Game {
+  if (g.bonus?.effect === 'redwedding') {
+    const freed = g.seats.filter((s) => s.inJilla).map((s) => s.name)
+    return { ...g, seats: g.seats.map((s) => ({ ...s, inJilla: false })), note: freed.length ? `🩸 ${freed.join(' & ')} ${freed.length === 1 ? 'is' : 'zijn'} vrij!` : '🩸 Niemand zat in Jilla. Pech gehad.' }
+  }
+  if (g.bonus?.effect === 'spice') {
+    return { ...g, seats: g.seats.map((s) => addTo(s, { poffen: 1 })), note: '🏜️ Iedereen +1 pof genoteerd. Hup, poffen!' }
+  }
+  return g
+}
+
+/** Who'd normally be next (used to name who a ⏭️ card skips). */
+function plainNext(g: Game) {
+  const n = g.seats.length
+  let i = g.turn
+  for (let guard = 0; guard < n; guard++) { i = (i + g.dir + n) % n; if (!g.seats[i].inJilla) break }
+  return g.seats[i]
 }
 
 const addTo = (s: Seat, d: Partial<Score>): Seat => ({
@@ -255,7 +288,13 @@ export function EloUitleg() {
         <p>📈 Win je van iemand die <b>sterker</b> is (hogere ELO), dan krijg je veel punten. Van iemand die zwakker is, maar een paar.</p>
         <p>📉 Eindig je onder iemand die <b>zwakker</b> is, dan kost dat veel. Onder een topper eindigen kost bijna niks.</p>
         <p>⚖️ Wat de één wint, verliezen de anderen. Vaak spelen alleen maakt je dus niet hoger, <b>goed</b> spelen wel.</p>
-        <p>🧮 De eindstand van een potje: poffen ×4,2 + bouncers ×4,1 + palindromen ×9,9 − Jilla’s ×20,4 (de formule van Lars).</p>
+        <p>🧮 <b>Wie wint een potje?</b> Iedereen scoort punten, en de meeste punten is de eerste plek:</p>
+        <ul className="ml-5 list-disc space-y-0.5">
+          <li>💨 elke pof: <b>+4,2</b></li>
+          <li>🔁 elke bouncer: <b>+4,2</b> extra</li>
+          <li>🪞 elk palindroom: <b>+4,2</b> extra</li>
+          <li>👮 elke Jilla: <b>−20,4</b> (net zoveel als 5 poffen kwijt)</li>
+        </ul>
         <p>🐣 Je eerste 5 potjes beweegt je ELO wat sneller, zodat je snel op je eigen niveau zit. Gasten tellen mee als tegenstander van {ELO_START}.</p>
         <p>🥓 Potjes <b>voor spek en bonen</b> tellen niet mee.</p>
       </div>
@@ -284,13 +323,35 @@ function Play({ game, setGame }: { game: Game; setGame: (g: Game | null) => void
   const seat = g.seats[g.turn]
   const updateSeat = (fn: (s: Seat) => Seat) => g.seats.map((s, i) => (i === g.turn ? fn(s) : s))
 
+  const eff = g.bonus?.effect
+  const double = eff === 'coin' && g.coin === 'kop' // 🪙 kop: double poffen for a right answer
   const score = (kind: 'goed' | 'bouncer' | 'palindroom') => {
     const d = kind === 'goed' ? { poffen: 1 } : kind === 'bouncer' ? { poffen: 2, bouncers: 1 } : { poffen: 3, palindromen: 1 }
-    apply(advance({ ...g, seats: updateSeat((s) => addTo(s, { ...d, beurten: 1 })) }))
+    const seats = updateSeat((s) => addTo(s, { ...d, poffen: d.poffen * (double ? 2 : 1), beurten: 1 }))
+    if (eff === 'sniper' || eff === 'onering') return apply({ ...g, seats, pick: eff }) // pick a player first
+    apply(advance({ ...g, seats }, { keepCategory: eff === 'nopass' }))
   }
+  // 🎯 / 💍 after a right answer
+  const choose = (j: number) => {
+    if (g.pick === 'sniper') apply(advance({ ...g, pick: null, seats: g.seats.map((s, i) => (i === j ? addTo(s, { poffen: 1 }) : s)) }))
+    else apply(advance({ ...g, pick: null }, { to: j }))
+  }
+  // ⚔️ duel: whoever loses goes Jilla
+  const duelWon = (meWon: boolean) => {
+    const o = g.duel!
+    if (meWon) {
+      apply(advance({ ...g, duel: null, seats: g.seats.map((s, i) => i === g.turn ? addTo(s, { poffen: 1, beurten: 1 })
+        : i === o ? { ...addTo(s, { jillas: 1 }), inJilla: true } : s) }))
+    } else {
+      apply({ ...g, duel: null, phase: 'jilla', seats: g.seats.map((s, i) => i === g.turn ? { ...addTo(s, { poffen: 1, jillas: 1, beurten: 1 }), inJilla: true }
+        : i === o ? addTo(s, { poffen: 1 }) : s) })
+    }
+  }
+  const penalty = (j: number) => apply({ ...g, seats: g.seats.map((s, i) => (i === j ? addTo(s, { poffen: 1 }) : s)), note: `🧊 ${g.seats[j].name} praatte: +1 pof` })
+  const busyWithCard = Boolean(g.pick) || g.duel != null
   const jilla = () => apply({ ...g, phase: 'jilla', seats: updateSeat((s) => ({ ...addTo(s, { poffen: 1, jillas: 1, beurten: 1 }), inJilla: true })) })
   const wasOnTime = () => apply(advance({ ...g, seats: updateSeat((s) => ({ ...addTo(s, { jillas: -1 }), inJilla: false })) }))
-  const newQuestion = () => apply({ ...g, ...draw(g), bonus: g.bonus, turnId: g.turnId + 1 })
+  const newQuestion = () => apply({ ...g, ...draw(g), bonus: g.bonus, coin: g.coin, turnId: g.turnId + 1 })
 
   if (g.phase === 'done') return <Finish game={g} onClose={() => setGame(null)} onBack={undo} />
 
@@ -340,15 +401,44 @@ function Play({ game, setGame }: { game: Game; setGame: (g: Game | null) => void
                 <p className="text-xs font-black uppercase tracking-wide text-amber-600">⚡ Bonuskaart</p>
                 <p className="font-black">{g.bonus.emoji} {g.bonus.name}</p>
                 <p className="text-sm text-leaf-900/80">{g.bonus.text}</p>
+                <BonusTools g={g} onFlip={() => apply({ ...g, coin: Math.random() < 0.5 ? 'kop' : 'munt' })}
+                  onRule={(r) => apply({ ...g, rules: [...(g.rules ?? []), r], note: '👑 Regel vastgelegd' })}
+                  onDuel={(j) => apply({ ...g, duel: j })} onPenalty={penalty} />
               </div>
             )}
-            <Timer key={g.turnId} seconds={seconds} onTimeout={jilla} />
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => score('goed')} className="btn btn-primary col-span-2 py-4 text-lg">✅ Goed</button>
-              <button type="button" onClick={() => score('bouncer')} className="btn btn-soft py-3">🔁 Bouncer <span className="opacity-60">+1 extra</span></button>
-              <button type="button" onClick={() => score('palindroom')} className="btn btn-soft py-3">🪞 Palindroom <span className="opacity-60">+2 extra</span></button>
-              <button type="button" onClick={jilla} className="btn btn-danger col-span-2 py-3">❌ Fout → Jilla</button>
-            </div>
+            {g.note && <p className="mt-2 rounded-2xl bg-leaf-100 px-3 py-2 text-sm font-bold text-leaf-800">{g.note}</p>}
+
+            {g.pick ? (
+              <div className="mt-3 rounded-3xl bg-leaf-50 p-3">
+                <p className="mb-2 font-black">{g.pick === 'sniper' ? '🎯 Wie neemt er ook een pof?' : '💍 Wie is er hierna aan de beurt?'}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {g.seats.map((s, j) => j !== g.turn && (g.pick === 'sniper' || !s.inJilla) && (
+                    <button key={s.key} type="button" onClick={() => choose(j)} className="chip chip-off">{s.name}{s.inJilla && ' 👮'}</button>
+                  ))}
+                </div>
+              </div>
+            ) : g.duel != null ? (
+              <div className="mt-3 rounded-3xl bg-red-50 p-3">
+                <p className="mb-2 font-black">⚔️ {seat.name} vs {g.seats[g.duel].name}: wie zei het eerst een goed woord?</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => duelWon(true)} className="btn btn-primary">{seat.name}</button>
+                  <button type="button" onClick={() => duelWon(false)} className="btn btn-primary">{g.seats[g.duel].name}</button>
+                </div>
+                <p className="mt-2 text-xs text-leaf-800/60">De verliezer gaat Jilla.</p>
+              </div>
+            ) : (
+              <>
+                {eff === 'half' && <p className="mt-2 text-xs font-black text-amber-600">⚡ Halve tijd!</p>}
+                {eff === 'double' && <p className="mt-2 text-xs font-black text-leaf-700">🐢 Dubbele tijd</p>}
+                <Timer key={g.turnId} seconds={seconds} onTimeout={jilla} />
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => score('goed')} className="btn btn-primary col-span-2 py-4 text-lg">✅ Goed{double && ' ×2 🪙'}</button>
+                  <button type="button" onClick={() => score('bouncer')} className="btn btn-soft py-3">🔁 Bouncer <span className="opacity-60">+1 extra</span></button>
+                  <button type="button" onClick={() => score('palindroom')} className="btn btn-soft py-3">🪞 Palindroom <span className="opacity-60">+2 extra</span></button>
+                  <button type="button" onClick={jilla} className="btn btn-danger col-span-2 py-3">❌ Fout → Jilla</button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -359,11 +449,69 @@ function Play({ game, setGame }: { game: Game; setGame: (g: Game | null) => void
         <button type="button" onClick={() => apply({ ...g, phase: 'done' })} className="btn btn-ghost btn-sm flex-1">🏁 Afronden</button>
       </div>
 
-      {nextUp && g.phase !== 'letter' && <p className="text-center text-sm text-leaf-800/60">Hierna: <b>{nextUp}</b>{g.dir === -1 && ' (andersom 🔄)'}</p>}
+      {nextUp && g.phase !== 'letter' && !busyWithCard && (
+        <p className="text-center text-sm text-leaf-800/60">
+          Hierna: <b>{g.pick === null && eff === 'onering' ? 'jij kiest 💍' : nextUp}</b>
+          {eff === 'reverse' && ' · 🔄 de richting draait om'}
+          {eff === 'skip' && <> · ⏭️ {plainNext(g).name} wordt overgeslagen</>}
+          {eff === 'nopass' && ' · 🧙 bij goed: zelfde categorie'}
+          {eff !== 'reverse' && g.dir === -1 && ' (andersom 🔄)'}
+        </p>
+      )}
+
+      {g.rules && g.rules.length > 0 && (
+        <section className="card border-amber-300 bg-amber-50/60 p-3">
+          <p className="text-sm font-black">📜 Regels van de Koning</p>
+          <ul className="mt-1 list-disc pl-5 text-sm">{g.rules.map((r, k) => <li key={k}>{r}</li>)}</ul>
+        </section>
+      )}
 
       <Scoreboard seats={g.seats} current={g.turn} />
     </div>
   )
+}
+
+/** The extra buttons a bonus card needs during the turn. */
+function BonusTools({ g, onFlip, onRule, onDuel, onPenalty }: {
+  g: Game; onFlip: () => void; onRule: (r: string) => void; onDuel: (j: number) => void; onPenalty: (j: number) => void
+}) {
+  const [rule, setRule] = useState('')
+  const eff = g.bonus?.effect
+  if (eff === 'coin') {
+    return g.coin
+      ? <p className={`mt-2 text-center text-lg font-black ${g.coin === 'kop' ? 'text-leaf-700' : 'text-leaf-800/60'}`}>{g.coin === 'kop' ? '🪙 KOP! Goed = dubbele poffen' : '🪙 Munt. Niks extra.'}</p>
+      : <button type="button" onClick={onFlip} className="btn btn-soft mt-2 w-full">🪙 Gooi de munt</button>
+  }
+  if (eff === 'king') {
+    const made = (g.rules ?? []).length > 0 && g.note === '👑 Regel vastgelegd'
+    return made ? null : (
+      <form onSubmit={(e) => { e.preventDefault(); if (rule.trim()) { onRule(rule.trim().slice(0, 120)); setRule('') } }} className="mt-2 flex gap-2">
+        <input className="input py-2 text-sm" placeholder="Bijv. niemand mag ‘ik’ zeggen" maxLength={120} value={rule} onChange={(e) => setRule(e.target.value)} />
+        <button className="btn btn-primary btn-sm" disabled={!rule.trim()}>👑</button>
+      </form>
+    )
+  }
+  if (eff === 'duel' && g.duel == null && !g.pick) {
+    return (
+      <div className="mt-2">
+        <p className="mb-1 text-xs font-bold text-leaf-800/60">Wie daag je uit?</p>
+        <div className="flex flex-wrap gap-1.5">
+          {g.seats.map((s, j) => j !== g.turn && <button key={s.key} type="button" onClick={() => onDuel(j)} className="chip chip-off">⚔️ {s.name}</button>)}
+        </div>
+      </div>
+    )
+  }
+  if (eff === 'freeze') {
+    return (
+      <div className="mt-2">
+        <p className="mb-1 text-xs font-bold text-leaf-800/60">Iemand praatte? Tik op de naam voor een strafpof:</p>
+        <div className="flex flex-wrap gap-1.5">
+          {g.seats.map((s, j) => j !== g.turn && <button key={s.key} type="button" onClick={() => onPenalty(j)} className="chip chip-off">🤐 {s.name} +1</button>)}
+        </div>
+      </div>
+    )
+  }
+  return null
 }
 
 function peekNext(g: Game) {

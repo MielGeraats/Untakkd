@@ -5,7 +5,7 @@ import type { Profile } from './types'
  * Test phase: only the admin sees Hit or Stand. Set to true to open it for everyone.
  * (De Baapring has its own switch in baapring.ts.)
  */
-export const HITORSTAND_FOR_EVERYONE = false
+export const HITORSTAND_FOR_EVERYONE = true
 export const canSeeHitOrStand = (me: Pick<Profile, 'special_badges'> | null | undefined) =>
   HITORSTAND_FOR_EVERYONE || Boolean(me?.special_badges?.includes('maker'))
 
