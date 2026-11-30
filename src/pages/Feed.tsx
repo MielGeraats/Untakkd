@@ -7,7 +7,7 @@ import { InstallHint } from '../components/InstallHint'
 import { fetchEvents, myInvite, type AgendaEvent } from '../lib/agenda'
 import { Empty, Spinner } from '../components/Spinner'
 import { useMe } from '../lib/auth'
-import { canSeeBaapring } from '../lib/baapring'
+import { visibleGames } from '../lib/games'
 import { CHECKIN_SELECT, normalizeCheckin, withSessions } from '../lib/queries'
 import { supabase } from '../lib/supabase'
 import type { Checkin } from '../lib/types'
@@ -40,11 +40,11 @@ export function Feed() {
     <div>
       <InstallHint />
       <UpcomingPlans meId={me.id} />
-      {canSeeBaapring(me) && <Link to="/baapring" className="card mb-4 flex items-center gap-3 border-amber-300 bg-gradient-to-r from-amber-50 to-white p-4 hover:bg-white">
-        <span className="text-3xl">💍</span>
+      {visibleGames(me).length > 0 && <Link to="/spellen" className="card mb-4 flex items-center gap-3 border-amber-300 bg-gradient-to-r from-amber-50 to-white p-4 hover:bg-white">
+        <span className="text-3xl">🎮</span>
         <span className="flex-1">
-          <span className="block font-black">De Baapring</span>
-          <span className="block text-sm text-leaf-800/60">Het woordspel van de kring. Wie wordt Ringmeester?</span>
+          <span className="block font-black">Spellen</span>
+          <span className="block text-sm text-leaf-800/60">{visibleGames(me).map((g) => `${g.emoji} ${g.name}`).join(' · ')}</span>
         </span>
         <span className="font-black text-amber-500">Spelen →</span>
       </Link>}

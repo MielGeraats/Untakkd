@@ -6,6 +6,9 @@ import { BugNote } from './components/BugNote'
 import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import { canSeeBaapring } from './lib/baapring'
+import { canSeeHitOrStand, visibleGames } from './lib/games'
+import { Games } from './pages/Games'
+import { HitOrStand } from './pages/HitOrStand'
 import { Agenda } from './pages/Agenda'
 import { AgendaDetail } from './pages/AgendaDetail'
 import { AgendaNew } from './pages/AgendaNew'
@@ -78,6 +81,8 @@ export default function App() {
         <Route path="agenda/nieuw" element={<AgendaNew key="new" />} />
         <Route path="agenda/:id" element={<AgendaDetail />} />
         <Route path="agenda/:id/bewerken" element={<AgendaNew key="edit" />} />
+        {visibleGames(profile).length > 0 && <Route path="spellen" element={<Games />} />}
+        {canSeeHitOrStand(profile) && <Route path="hitorstand" element={<HitOrStand />} />}
         {canSeeBaapring(profile) && <Route path="baapring" element={<Baapring />} />}
         {canSeeBaapring(profile) && <Route path="baapring/vragen" element={<BaapringVragen />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

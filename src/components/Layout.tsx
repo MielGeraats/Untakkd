@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
-import { canSeeBaapring } from '../lib/baapring'
+import { visibleGames } from '../lib/games'
 import { countNew } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import { Avatar } from './Avatar'
@@ -57,7 +57,7 @@ export function Layout() {
                 <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-black text-white">{invites}</span>
               )}
             </Link>
-            {canSeeBaapring(me) && <Link to="/baapring" aria-label="De Baapring" className="rounded-full p-2 text-xl leading-none hover:bg-leaf-100">💍</Link>}
+            {visibleGames(me).length > 0 && <Link to="/spellen" aria-label="Spellen" className="rounded-full p-2 text-xl leading-none hover:bg-leaf-100">🎮</Link>}
             <Link to="/meldingen" aria-label={tags ? `Meldingen (${tags} nieuw)` : 'Meldingen'}
               className="relative rounded-full p-2 text-leaf-700 hover:bg-leaf-100">
               <BellIcon className="size-6" />

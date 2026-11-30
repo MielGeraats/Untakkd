@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { BaapringLogo } from '../components/BaapringLogo'
 import { ErrorBox } from '../components/BugNote'
-import { XIcon } from '../components/Icons'
+import { ChevronLeft, XIcon } from '../components/Icons'
 import { useMe } from '../lib/auth'
 import {
   BONUSES, BONUS_CHANCE, BUILT_IN, EMPTY_SCORE, MAASTRICHT, elo, fetchCareers, fetchCustomCategories, randomLetter,
@@ -149,6 +149,7 @@ function Lobby({ onStart }: { onStart: (g: Game) => void }) {
 
   return (
     <div className="space-y-4">
+      <Link to="/spellen" className="btn btn-ghost btn-sm -ml-3"><ChevronLeft className="size-5" /> Spellen</Link>
       <section className="card p-5 text-center">
         <BaapringLogo />
         <p className="mt-2 text-sm text-leaf-800/60">Het woordspel van de kring. Pof, antwoord, pass de baap.</p>
