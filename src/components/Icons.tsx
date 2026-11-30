@@ -50,3 +50,19 @@ export const LeafIcon = (p: P) => (
 export const BellIcon = (p: P) => (
   <svg {...base} {...p}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
 )
+
+/** Tak Token: a green casino chip with the Untakkd leaf. Sized like text (1em) unless you give it a class. */
+export const TokenIcon = ({ className = 'inline-block size-[1em] align-[-0.12em]', ...p }: P) => (
+  <svg viewBox="-100 -100 200 200" className={className} aria-label="Tak Tokens" role="img" {...p}>
+    <circle r="97" fill="#3f7a3b" />
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <rect key={a} x="-9" y="-97" width="18" height="22" rx="4" transform={`rotate(${a})`} fill="#f4faef" />)}
+    <circle r="72" fill="#4f9a4a" stroke="#f4faef" strokeWidth="5" strokeDasharray="10 7" />
+    <circle r="60" fill="#3f7a3b" />
+    <g fill="#f4faef" transform="translate(0 16) scale(0.25)">
+      {LEAFLETS.map(([a, L, w]) => (
+        <path key={a} transform={`rotate(${a})`} d={`M0 0 C${w} ${-L * 0.3} ${w * 1.1} ${-L * 0.7} 0 ${-L} C${-w * 1.1} ${-L * 0.7} ${-w} ${-L * 0.3} 0 0Z`} />
+      ))}
+      <path d="M-6 0 L6 0 L4 90 L-4 90Z" />
+    </g>
+  </svg>
+)

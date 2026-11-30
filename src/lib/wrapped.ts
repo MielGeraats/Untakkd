@@ -36,7 +36,8 @@ const tally = <T,>(items: T[], key: (t: T) => string | null, label: (t: T) => st
 export type Wrapped = Awaited<ReturnType<typeof buildWrapped>>
 
 /** Everything for one person's year, computed from their own check-ins and activity. */
-export async function buildWrapped(userId: string, year: number) {
+/** joinedAt: when the account was made, so "per week" only counts the weeks you were on Untakkd. */
+export async function buildWrapped(userId: string, year: number, joinedAt?: string) {
   const from = new Date(year, 0, 1).toISOString()
   const to = new Date(year + 1, 0, 1).toISOString()
 
@@ -101,7 +102,10 @@ export async function buildWrapped(userId: string, year: number) {
   return {
     year,
     total: list.length,
-    perWeek: list.length / 52,
+    // weeks you've been on Untakkd this year: from your sign-up (or 1 January) until today (or 31 December)
+    perWeek: list.length / Math.max(1, (Math.min(Date.now(), new Date(year + 1, 0, 1).getTime())
+      - Math.max(new Date(year, 0, 1).getTime(), joinedAt ? new Date(joinedAt).getTime() : 0)) / (7 * 86_400_000)),
+    joinedThisYear: Boolean(joinedAt && new Date(joinedAt).getFullYear() === year),
     strainCount: strains.length,
     topStrains: strains.slice(0, 5),
     bestRated,

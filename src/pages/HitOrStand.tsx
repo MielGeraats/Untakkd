@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { BadgeCelebration } from '../components/BadgeCelebration'
-import { ChevronLeft } from '../components/Icons'
+import { ChevronLeft, TokenIcon } from '../components/Icons'
 import { useMe } from '../lib/auth'
 import { recordBadges } from '../lib/badgeEvents'
 import { splitFriendships, useFriendships } from '../lib/friends'
@@ -13,12 +13,12 @@ import { BROKE, COINS, claimDaily, fetchWallets, fmt, payout, settleHand, takeLo
 import { computeBadges, computeStats, type Badge } from '../lib/stats'
 import type { Profile } from '../lib/types'
 import {
-  ACTIONS, DIFFICULTY, MODES, dealFresh, handName, isBlackjack, playOut, situationCount, situationKey, total,
+  ACTIONS, DIFFICULTY, MODES, dealFresh, handName, isBlackjack, playOut, situationKey, total,
   type Action, type Card, type Hand, type Mode, type PlayOut,
 } from '../lib/hitorstand'
 
 const STORAGE = 'untakkd:hitorstand'
-type Saved = { mode: Mode; best: number; casual?: boolean; bets?: boolean; bet?: number } // casual = spek en bonen: nothing is saved; bets = play for Tak Tokens
+type Saved = { mode: Mode; best: number; bets?: boolean; bet?: number } // bets: play for Tak Tokens (on unless switched off)
 type Result = { picked: Action | null; right: boolean; poffen: number; coins?: { bet: number; net: number; bonus: number; total: number; keuken?: boolean } } // picked null = blackjack
 // Rondje: one phone goes round the circle, one hand each
 type RoundPlayer = BasePlayer & { right: number; wrong: number; streak: number; best: number; chips?: number } // chips: guests' coins for this rondje
@@ -35,7 +35,6 @@ export function HitOrStand() {
   // situations you've had this session; none comes back until you've had them all
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [hand, setHand] = useState<Hand>(() => dealFresh(saved.mode, new Set())!)
-  const [roundDone, setRoundDone] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [score, setScore] = useState({ right: 0, wrong: 0, streak: 0 })
   const me = useMe()
@@ -71,7 +70,7 @@ export function HitOrStand() {
       // (functional update: the guest's coins are updated in the same moment)
       setRound((r) => r && { ...r, players: r.players.map((p, i) => i === r.turn
         ? { ...p, right: p.right + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak, best: Math.max(p.best, streak) } : p) })
-      if (saved.casual || !playing.userId) return // spek en bonen / guests: nothing saved
+      if (!playing.userId) return // guests: nothing saved
       if (playing.userId !== me.id) {
         const uid = playing.userId
         recordHosFor(uid, right, hand.level, a === null, streak).then((after) => { if (after) setCrew((c) => new Map(c).set(uid, after)) })
@@ -83,7 +82,6 @@ export function HitOrStand() {
     const streak = right ? score.streak + 1 : 0
     setScore((s) => ({ right: s.right + (right ? 1 : 0), wrong: s.wrong + (right ? 0 : 1), streak }))
     if (streak > saved.best) setSaved((v) => ({ ...v, best: streak }))
-    if (saved.casual) return // spek en bonen: not saved, no badges
     saveMine(right, a === null, streak)
   }
 
@@ -105,15 +103,12 @@ export function HitOrStand() {
   function next(mode = saved.mode, fresh = false) {
     const had = fresh ? new Set([keyOf(hand)]) : new Set([...seen, keyOf(hand)])
     let h = dealFresh(mode, had)
-    let done = false
     if (!h) { // seen everything: start over, but never the same one twice in a row
-      done = true
       h = dealFresh(mode, new Set([keyOf(hand)]))!
       setSeen(new Set())
     } else {
       setSeen(had)
     }
-    setRoundDone(done)
     setHand(h)
     setResult(null)
   }
@@ -129,7 +124,7 @@ export function HitOrStand() {
   const [coinBusy, setCoinBusy] = useState(false)
   const [keuken, setKeuken] = useState(false) // broke and earning it back with Pro hands
   useEffect(() => { fetchWallets(crewKey.split(',')).then(setWallets).catch(() => {}) }, [crewKey])
-  const betsOn = Boolean(saved.bets) && !saved.casual
+  const betsOn = saved.bets !== false // Tak Tokens are on by default
   const bettor: BasePlayer & { chips?: number } = playing ?? { key: `u:${me.id}`, userId: me.id, name: 'jou', profile: me }
   const wallet = bettor.userId ? wallets.get(bettor.userId) : undefined
   const balance = bettor.userId ? wallet?.balance ?? COINS.start : bettor.chips ?? COINS.start
@@ -139,7 +134,7 @@ export function HitOrStand() {
   useEffect(() => { if (!broke) setKeuken(false) }, [broke])
   // coin badges (rich, all-in, Saul) come from the wallet: celebrate when they go up
   const coinBadgeCheck = (w: Wallet) => {
-    if (w.user_id !== me.id || saved.casual) return
+    if (w.user_id !== me.id) return
     const before = hosBadges(mine)
     const merged = { ...(mine ?? { user_id: me.id, hands: 0, right_answers: 0, wrong: 0, best_streak: 0, pro_right: 0, blackjacks: 0 }), peak: w.peak, allin_wins: w.allin_wins, loans: w.loans }
     const unlocked = hosBadges(merged).filter((b) => b.level > (before.find((x) => x.id === b.id)?.level ?? 0))
@@ -218,25 +213,14 @@ export function HitOrStand() {
         ))}
       </div>
 
-      <button type="button" role="switch" aria-checked={Boolean(saved.casual)} onClick={() => setSaved((v) => ({ ...v, casual: !v.casual }))}
-        className={`-mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ${saved.casual ? 'bg-amber-100' : 'bg-white/60'}`}>
-        <span className="flex-1 text-sm font-bold">🥓 Voor spek en bonen <span className="font-semibold text-leaf-800/50">(oefenen, telt niet mee)</span></span>
-        <span className={`relative h-6 w-11 rounded-full transition ${saved.casual ? 'bg-amber-500' : 'bg-leaf-200'}`}>
-          <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${saved.casual ? 'left-6' : 'left-1'}`} />
+      <button type="button" role="switch" aria-checked={betsOn} onClick={() => setSaved((v) => ({ ...v, bets: !betsOn }))}
+        className={`-mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ${betsOn ? 'bg-amber-100' : 'bg-white/60'}`}>
+        <span className="flex-1 text-sm font-bold"><TokenIcon /> Met inzet <span className="font-semibold text-leaf-800/50">(speel om Tak Tokens)</span></span>
+        <span className={`relative h-6 w-11 rounded-full transition ${betsOn ? 'bg-amber-500' : 'bg-leaf-200'}`}>
+          <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${betsOn ? 'left-6' : 'left-1'}`} />
         </span>
       </button>
 
-      <button type="button" role="switch" aria-checked={Boolean(saved.bets)} onClick={() => setSaved((v) => ({ ...v, bets: !v.bets }))}
-        className={`-mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ${saved.bets ? 'bg-amber-100' : 'bg-white/60'}`}>
-        <span className="flex-1 text-sm font-bold">🪙 Met inzet <span className="font-semibold text-leaf-800/50">{saved.casual ? '(niet bij spek en bonen)' : '(speel om Tak Tokens)'}</span></span>
-        <span className={`relative h-6 w-11 rounded-full transition ${saved.bets ? 'bg-amber-500' : 'bg-leaf-200'}`}>
-          <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${saved.bets ? 'left-6' : 'left-1'}`} />
-        </span>
-      </button>
-
-      <p className="-mt-2 text-center text-xs font-bold text-leaf-800/50">
-        {roundDone ? `🎉 Alle ${situationCount(saved.mode)} situaties gehad! Ze komen nu opnieuw.` : `${seen.size + 1} / ${situationCount(saved.mode)} situaties gezien`}
-      </p>
 
       {playing && (
         <div className="card flex items-center gap-3 border-leaf-400 bg-leaf-50 p-3">
@@ -311,7 +295,7 @@ export function HitOrStand() {
           {result.coins && (result.coins.keuken
             ? <p className="mt-2 text-sm font-bold text-leaf-700">🍳 Keuken: {result.right && hand.level === 'pro' ? 'weer een stap dichterbij!' : 'deze telt niet (alleen goede Pro-handen)'}</p>
             : <p className={`mt-2 text-2xl font-black ${result.coins.total >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
-                {result.coins.total >= 0 ? '+' : ''}{fmt(result.coins.total)} 🪙
+                {result.coins.total >= 0 ? '+' : ''}{fmt(result.coins.total)} <TokenIcon />
                 {result.coins.bonus > 0 && <span className="block text-xs font-bold text-leaf-700">incl. +{result.coins.bonus} boekje-bonus 📖</span>}
               </p>)}
           <PlayOutView hand={hand} result={result} />

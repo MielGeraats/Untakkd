@@ -196,7 +196,7 @@ const DEFS: Def[] = [
     desc: '{n} keer blackjack', levels: [1, 5, 20, 50], metric: (s) => s.hos.blackjacks },
   // Tak Tokens
   { id: 'hos-rich', emoji: '💰', titles: ['Kleine Garnaal', 'Danny Ocean', 'Gringotts-kluis', 'Smaug op z’n Goudberg'],
-    desc: 'Ooit {n} 🪙 Tak Tokens gehad', levels: [2500, 5000, 10000, 25000], metric: (s) => (s.hos.peak ?? 0) },
+    desc: 'Ooit {n} Tak Tokens gehad', levels: [2500, 5000, 10000, 25000], metric: (s) => (s.hos.peak ?? 0) },
   { id: 'hos-allin', emoji: '🎲', titles: ['YOLO', 'All-in Andy', 'Leeroy Jenkins', 'I Am The One Who Knocks'],
     desc: '{n}× all-in gegaan en gewonnen', levels: [1, 5, 10, 25], metric: (s) => s.hos.allin_wins ?? 0 },
   { id: 'hos-saul', emoji: '🧑‍⚖️', titles: ['Better Call Saul', 'Failliet', 'Lannister Betaalt Z’n Schulden (niet)', 'Het Huis Wint Altijd'],

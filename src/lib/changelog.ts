@@ -19,7 +19,7 @@ export type Update = {
 
 export const UPDATES: Update[] = [
   { id: 17, date: '2026-11-30', emoji: '🎁', title: 'Untakkd Wrapped', text: 'Je jaar als story: top-strains, favoriete plek, blowmaatje, hoe vaak je draaide en je blowtype. Deel ’m als plaatje!', link: '/wrapped', visible: canSeeWrapped },
-  { id: 16, date: '2026-11-30', emoji: '🪙', title: 'Tak Tokens', text: 'Zet in bij Hit or Stand. Verdien tokens met check-ins, badges en De Baapring, haal je dagelijkse toelage op, en blut? Better Call Saul.', link: '/hitorstand', visible: canSeeHitOrStand },
+  { id: 16, date: '2026-11-30', emoji: 'TOKEN', title: 'Tak Tokens', text: 'Zet in bij Hit or Stand. Verdien tokens met check-ins, badges en De Baapring, haal je dagelijkse toelage op, en blut? Better Call Saul.', link: '/hitorstand', visible: canSeeHitOrStand },
   { id: 15, date: '2026-11-30', emoji: '👥', title: 'Hit or Stand: rondje', text: 'Speel met de hele kring op één telefoon: sleep de volgorde goed, ieder één hand, en wie het slechtst naar het boekje luistert draait de volgende.', link: '/hitorstand', visible: canSeeHitOrStand },
   { id: 14, date: '2026-11-30', emoji: '🧙', title: 'Badges met nerd-namen', text: 'Alle badges kregen een upgrade: van Padawan tot Gandalf de Witte, Bilbo Draaiggins, Gamwise Samgee, Heisenberg, Snorlax en Kachigga!', link: '/u/' },
   { id: 13, date: '2026-11-30', emoji: '🃏', title: 'Hit or Stand', text: 'Raad de juiste blackjack-zet. Met moeilijkheden, geen herhaalde situaties, uitgespeelde handen, stats en badges.', link: '/hitorstand', visible: canSeeHitOrStand },

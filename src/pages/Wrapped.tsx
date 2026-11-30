@@ -16,7 +16,7 @@ export function Wrapped() {
   const [error, setError] = useState('')
   const [i, setI] = useState(0)
 
-  useEffect(() => { buildWrapped(me.id, year).then(setData).catch((e) => setError(e.message)) }, [me.id, year])
+  useEffect(() => { buildWrapped(me.id, year, me.created_at).then(setData).catch((e) => setError(e.message)) }, [me.id, year, me.created_at])
 
   if (error) return <ErrorBox>Wrapped laden lukt niet: {error}</ErrorBox>
   if (!data) return <Spinner label="Je jaar wordt opgerold… 🌀" />
@@ -78,7 +78,7 @@ function makeSlides(d: Data, name: string): Slide[] {
     { bg: 'from-emerald-500 to-teal-800', body: <>
       <Title>Dit jaar checkte je in</Title>
       <Big>{d.total}×</Big>
-      <Small>Dat is {nl(d.perWeek, 1)} keer per week. {d.total > 150 ? 'Gaat het wel met je? 😅' : d.total > 50 ? 'Lekker bezig.' : 'Rustig aan, met smaak.'}</Small>
+      <Small>Dat is {nl(d.perWeek, 1)} keer per week{d.joinedThisYear ? ' sinds je op Untakkd zit' : ''}. {d.total > 150 ? 'Gaat het wel met je? 😅' : d.total > 50 ? 'Lekker bezig.' : 'Rustig aan, met smaak.'}</Small>
     </> },
     { bg: 'from-violet-500 to-indigo-900', body: <>
       <Title>Je hebt {d.strainCount} strains geprobeerd</Title>

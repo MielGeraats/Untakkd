@@ -122,7 +122,7 @@ function NewStuff() {
       <span className="text-3xl">✨</span>
       <span className="min-w-0 flex-1">
         <span className="block font-black">Nieuw in Untakkd</span>
-        <span className="block truncate text-sm text-leaf-800/60">{fresh[0].emoji} {fresh[0].title}{fresh.length > 1 ? ` + ${fresh.length - 1} meer` : ''}</span>
+        <span className="block truncate text-sm text-leaf-800/60">{fresh[0].emoji === 'TOKEN' ? '🌿' : fresh[0].emoji} {fresh[0].title}{fresh.length > 1 ? ` + ${fresh.length - 1} meer` : ''}</span>
       </span>
       <span className="font-black text-orange-500">Bekijk →</span>
     </Link>

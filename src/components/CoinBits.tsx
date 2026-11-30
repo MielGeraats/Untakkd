@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BETS, BROKE, COINS, fmt, type Wallet } from '../lib/coins'
 import type { Profile } from '../lib/types'
 import { Avatar } from './Avatar'
+import { TokenIcon } from './Icons'
 
 /** Your coins + the daily bonus button + "how do I get coins?". */
 export function WalletBar({ name, balance, wallet, onClaim, busy }: {
@@ -11,7 +12,7 @@ export function WalletBar({ name, balance, wallet, onClaim, busy }: {
   return (
     <section className="card overflow-hidden border-amber-300 bg-gradient-to-br from-amber-50 to-white">
       <div className="flex items-center gap-3 p-4">
-        <span className="text-3xl">🪙</span>
+        <TokenIcon className="size-10 shrink-0 drop-shadow-sm" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-wide text-leaf-800/50">Tak Tokens van {name}</p>
           <p className={`text-2xl font-black ${balance < BROKE ? 'text-red-600' : 'text-amber-600'}`}>{fmt(balance)}</p>
@@ -67,7 +68,7 @@ export function CoinsInfo({ wallet }: { wallet?: Wallet }) {
 export function BetPicker({ bet, balance, onBet }: { bet: number; balance: number; onBet: (n: number) => void }) {
   return (
     <div className="card p-3">
-      <p className="mb-2 text-xs font-black uppercase tracking-wide text-leaf-800/50">🪙 Inzet</p>
+      <p className="mb-2 text-xs font-black uppercase tracking-wide text-leaf-800/50"><TokenIcon /> Inzet</p>
       <div className="flex gap-1.5">
         {BETS.map((b) => (
           <button key={b} type="button" disabled={b > balance} onClick={() => onBet(b)}
@@ -114,7 +115,7 @@ export function RichList({ wallets, people, meId }: { wallets: Map<string, Walle
             <Avatar profile={p} size="xs" />
             <span className="min-w-0 flex-1 truncate font-bold">{p.id === meId ? 'Jij' : p.display_name || p.username}</span>
             {w.loans > 0 && <span className="text-xs" title="Leningen bij Saul">🧑‍⚖️×{w.loans}</span>}
-            <span className="w-16 text-right font-black text-amber-600">{fmt(w.balance)} 🪙</span>
+            <span className="w-16 text-right font-black text-amber-600">{fmt(w.balance)} <TokenIcon /></span>
           </li>
         ))}
       </ol>
@@ -161,7 +162,7 @@ function Breakdown({ w }: { w: Wallet }) {
           </li>
         ))}
         <li className="flex items-center gap-2 border-t border-leaf-100 pt-1 text-sm">
-          <span>🪙</span><span className="flex-1 font-black">Saldo</span><span className="font-black text-amber-600">{fmt(w.balance)}</span>
+          <TokenIcon /><span className="flex-1 font-black">Saldo</span><span className="font-black text-amber-600">{fmt(w.balance)}</span>
         </li>
       </ul>
     </div>

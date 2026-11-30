@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { TokenIcon } from '../components/Icons'
 import { useMe } from '../lib/auth'
 import { markUpdatesSeen, seenUpdates, visibleUpdates } from '../lib/changelog'
 
@@ -19,7 +20,7 @@ export function WhatsNew() {
         const day = new Date(u.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })
         const body = (
           <>
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-leaf-100 text-2xl">{u.emoji}</span>
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-leaf-100 text-2xl">{u.emoji === 'TOKEN' ? <TokenIcon className="size-8" /> : u.emoji}</span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="font-black">{u.title}</span>
