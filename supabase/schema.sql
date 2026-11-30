@@ -721,7 +721,7 @@ create or replace function public.coins_earned(uid uuid)
 returns bigint language sql stable security definer set search_path = public as $$
   select (select count(*) from checkins where user_id = uid) * 50
        + (select count(*) from baapring_results where user_id = uid) * 100
-       + (select count(*) from badge_events where user_id = uid) * 250
+       + (select count(*) from badge_events where user_id = uid) * 25
        + (select count(*) from likes where user_id = uid) * 5;
 $$;
 
@@ -740,7 +740,7 @@ returns json language sql stable security definer set search_path = public as $$
     'earned', json_build_object(
       'checkins', (select count(*) from checkins where user_id = uid) * 50,
       'baapring', (select count(*) from baapring_results where user_id = uid) * 100,
-      'badges',   (select count(*) from badge_events where user_id = uid) * 250,
+      'badges',   (select count(*) from badge_events where user_id = uid) * 25,
       'likes',    (select count(*) from likes where user_id = uid) * 5),
     'daily_claims', coalesce(w.daily_claims, 0),
     'can_claim', w.last_daily is null or w.last_daily < (now() at time zone 'Europe/Amsterdam')::date,

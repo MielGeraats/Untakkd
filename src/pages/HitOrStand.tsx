@@ -43,6 +43,7 @@ export function HitOrStand() {
   const [mine, setMine] = useState<HosStats | null>(null) // your saved totals
   const [crew, setCrew] = useState<Map<string, HosStats>>(new Map())
   const [celebrate, setCelebrate] = useState<Badge[]>([])
+  const [openPanel, setOpenPanel] = useState<'settings' | 'wallet' | 'stats' | null>(null) // one panel open at a time
   // null = playing alone
   const [round, setRound] = useState<Round | null>(() => { try { return JSON.parse(localStorage.getItem(ROUND_KEY) ?? 'null') } catch { return null } })
   useEffect(() => { if (round) localStorage.setItem(ROUND_KEY, JSON.stringify(round)); else localStorage.removeItem(ROUND_KEY) }, [round])
@@ -174,21 +175,59 @@ export function HitOrStand() {
 
   const lvl = DIFFICULTY[hand.level]
 
-  return (
-    <div className="space-y-4">
-      <Link to="/spellen" className="btn btn-ghost btn-sm -ml-3"><ChevronLeft className="size-5" /> Spellen</Link>
+  const toggle = (k: 'settings' | 'wallet' | 'stats') => setOpenPanel((o) => (o === k ? null : k))
+  const settingsLine = [MODES[saved.mode].label, round ? '👥 Rondje' : '🙋 Alleen', betsOn ? 'inzet aan' : 'zonder inzet'].join(' · ')
 
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setRound(null)} aria-pressed={!round}
-          className={`rounded-2xl border-2 p-3 text-left ${!round ? 'border-leaf-600 bg-white' : 'border-transparent bg-white/60'}`}>
-          <span className="block font-black">🙋 Alleen</span><span className="text-xs text-leaf-800/55">Op je eigen telefoon</span>
-        </button>
-        <button type="button" onClick={() => !round && setRound({ players: [newPlayer({ key: `u:${me.id}`, userId: me.id, name: me.display_name || me.username || 'Ik', profile: me })], turn: 0, started: false })}
-          aria-pressed={Boolean(round)}
-          className={`rounded-2xl border-2 p-3 text-left ${round ? 'border-leaf-600 bg-white' : 'border-transparent bg-white/60'}`}>
-          <span className="block font-black">👥 Rondje</span><span className="text-xs text-leaf-800/55">Telefoon gaat rond</span>
-        </button>
+  return (
+    <div className="space-y-3">
+      {/* one compact header: back, title, your tokens, settings */}
+      <div className="flex items-center gap-2">
+        <Link to="/spellen" aria-label="Terug naar spellen" className="btn btn-ghost btn-sm -ml-3 px-2"><ChevronLeft className="size-5" /></Link>
+        <h1 className="flex-1 text-xl font-black">🃏 Hit or Stand</h1>
+        {betsOn && (
+          <button type="button" onClick={() => toggle('wallet')} aria-expanded={openPanel === 'wallet'}
+            className={`relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-black shadow-sm ${balance < BROKE ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'}`}>
+            <TokenIcon className="size-5" /> {fmt(balance)}
+            {bettor.userId === me.id && wallet?.can_claim && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-orange-500 ring-2 ring-white" aria-label="Dagelijkse toelage klaar" />}
+          </button>
+        )}
+        <button type="button" onClick={() => toggle('settings')} aria-label="Instellingen" aria-expanded={openPanel === 'settings'}
+          className={`rounded-full p-2 text-lg leading-none ${openPanel === 'settings' ? 'bg-leaf-200' : 'bg-white/70'}`}>⚙️</button>
       </div>
+      {openPanel !== 'settings' && <button type="button" onClick={() => toggle('settings')} className="-mt-2 text-xs font-bold text-leaf-800/50">{settingsLine}</button>}
+
+      {openPanel === 'settings' && (
+        <section className="card space-y-3 p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setRound(null)} aria-pressed={!round}
+              className={`rounded-2xl border-2 px-3 py-2 text-left ${!round ? 'border-leaf-600 bg-white' : 'border-transparent bg-leaf-50'}`}>
+              <span className="block text-sm font-black">🙋 Alleen</span><span className="text-[11px] text-leaf-800/55">Eigen telefoon</span>
+            </button>
+            <button type="button" onClick={() => !round && setRound({ players: [newPlayer({ key: `u:${me.id}`, userId: me.id, name: me.display_name || me.username || 'Ik', profile: me })], turn: 0, started: false })}
+              aria-pressed={Boolean(round)}
+              className={`rounded-2xl border-2 px-3 py-2 text-left ${round ? 'border-leaf-600 bg-white' : 'border-transparent bg-leaf-50'}`}>
+              <span className="block text-sm font-black">👥 Rondje</span><span className="text-[11px] text-leaf-800/55">Telefoon gaat rond</span>
+            </button>
+          </div>
+          <div className="flex gap-1.5">
+            {(Object.keys(MODES) as Mode[]).map((m) => (
+              <button key={m} type="button" onClick={() => setMode(m)} className={`chip flex-1 justify-center px-2 ${saved.mode === m ? 'chip-on' : 'chip-off'}`}>{MODES[m].label}</button>
+            ))}
+          </div>
+          <button type="button" role="switch" aria-checked={betsOn} onClick={() => setSaved((v) => ({ ...v, bets: !betsOn }))}
+            className="flex w-full items-center gap-3 text-left">
+            <span className="flex-1 text-sm font-bold"><TokenIcon /> Met inzet <span className="font-semibold text-leaf-800/50">(speel om Tak Tokens)</span></span>
+            <span className={`relative h-6 w-11 rounded-full transition ${betsOn ? 'bg-amber-500' : 'bg-leaf-200'}`}>
+              <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${betsOn ? 'left-6' : 'left-1'}`} />
+            </span>
+          </button>
+        </section>
+      )}
+
+      {betsOn && openPanel === 'wallet' && (
+        <WalletBar name={bettor.userId === me.id ? 'jou' : bettor.name} balance={balance} wallet={wallet}
+          onClaim={bettor.userId === me.id ? claim : undefined} busy={coinBusy} />
+      )}
 
       {round && !round.started && (
         <section className="card p-4">
@@ -202,52 +241,24 @@ export function HitOrStand() {
       {round?.finished && <RoundResult round={round} onAgain={() => setRound({ players: round.players.map((p) => newPlayer(p)), turn: 0, started: false })} />}
 
       {(!round || (round.started && !round.finished)) && <>
-
-      <div className="flex gap-2">
-        {(Object.keys(MODES) as Mode[]).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)}
-            className={`flex-1 rounded-2xl border-2 px-2 py-2 text-left transition ${saved.mode === m ? 'border-leaf-600 bg-white' : 'border-transparent bg-white/60'}`}>
-            <span className="block text-sm font-black">{MODES[m].label}</span>
-            <span className="block text-[11px] text-leaf-800/55">{MODES[m].sub}</span>
-          </button>
-        ))}
-      </div>
-
-      <button type="button" role="switch" aria-checked={betsOn} onClick={() => setSaved((v) => ({ ...v, bets: !betsOn }))}
-        className={`-mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ${betsOn ? 'bg-amber-100' : 'bg-white/60'}`}>
-        <span className="flex-1 text-sm font-bold"><TokenIcon /> Met inzet <span className="font-semibold text-leaf-800/50">(speel om Tak Tokens)</span></span>
-        <span className={`relative h-6 w-11 rounded-full transition ${betsOn ? 'bg-amber-500' : 'bg-leaf-200'}`}>
-          <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${betsOn ? 'left-6' : 'left-1'}`} />
-        </span>
-      </button>
-
-
-      {playing && (
-        <div className="card flex items-center gap-3 border-leaf-400 bg-leaf-50 p-3">
-          {playing.profile ? <Avatar profile={playing.profile} /> : <span className="flex size-11 items-center justify-center rounded-full bg-white text-xl">✍️</span>}
-          <p className="flex-1"><span className="block text-xs font-bold uppercase text-leaf-800/50">Aan de beurt</span><span className="text-lg font-black">{playing.name}</span></p>
-          <span className="text-right text-xs font-bold text-leaf-800/60">{playing.right} goed<br />🔥 {playing.streak}</span>
+      {/* the table: dealer left, you right */}
+      <section className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-leaf-700 to-leaf-900 p-4 text-white shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          {playing
+            ? <span className="flex min-w-0 items-center gap-2 text-sm font-black">{playing.profile && <Avatar profile={playing.profile} size="xs" />}<span className="truncate">{playing.name} is aan de beurt</span></span>
+            : <span className="text-xs font-bold uppercase tracking-widest text-white/60">{handName(hand.p1.rank, hand.p2.rank)}</span>}
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black ${lvl.className}`}>{lvl.emoji} {lvl.label}</span>
         </div>
-      )}
-
-      {betsOn && (
-        <WalletBar name={bettor.userId === me.id ? 'jou' : bettor.name} balance={balance} wallet={wallet}
-          onClaim={bettor.userId === me.id ? claim : undefined} busy={coinBusy} />
-      )}
-
-      {/* the table */}
-      <section className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-leaf-700 to-leaf-900 p-5 text-white shadow-lg">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-black">🃏 Hit or Stand</h1>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-black ${lvl.className}`}>{lvl.emoji} {lvl.label}</span>
+        <div className="mt-3 flex items-end justify-center gap-6">
+          <div className="text-center">
+            <PlayingCard c={hand.dealer} />
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-white/60">Dealer</p>
+          </div>
+          <div className="text-center">
+            <div className="flex gap-1.5"><PlayingCard c={hand.p1} /><PlayingCard c={hand.p2} /></div>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-white/60">{playing ? handName(hand.p1.rank, hand.p2.rank) : 'Jij'}</p>
+          </div>
         </div>
-
-        <p className="mt-4 text-center text-xs font-bold uppercase tracking-widest text-white/60">Dealer</p>
-        <div className="mt-1 flex justify-center"><PlayingCard c={hand.dealer} /></div>
-
-        <p className="mt-5 text-center text-xs font-bold uppercase tracking-widest text-white/60">{playing ? playing.name : 'Jij'}</p>
-        <div className="mt-1 flex justify-center gap-2"><PlayingCard c={hand.p1} /><PlayingCard c={hand.p2} /></div>
-        <p className="mt-2 text-center text-sm font-bold text-white/70">{handName(hand.p1.rank, hand.p2.rank)}</p>
       </section>
 
       {!result && broke && !keuken ? (
@@ -259,61 +270,55 @@ export function HitOrStand() {
         {betsOn && !broke && <BetPicker bet={bet} balance={balance} onBet={(n) => setSaved((v) => ({ ...v, bet: n }))} />}
         {betsOn && broke && <p className="text-center text-sm font-bold text-leaf-700">🍳 In de keuken: {wallet?.keuken_progress ?? 0}/{COINS.keukenHands} Pro-handen goed</p>}
         {blackjack ? (
-          <button type="button" onClick={() => pick(null)} className="btn w-full bg-amber-400 py-5 text-xl text-white shadow-lg">
+          <button type="button" onClick={() => pick(null)} className="btn w-full bg-amber-400 py-4 text-xl text-white shadow-lg">
             🎰 BLACKJACK! Claim je 3 poffen
           </button>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             {(Object.keys(ACTIONS) as Action[]).map((a) => (
-              <button key={a} type="button" onClick={() => pick(a)} className="btn btn-soft py-4 text-lg">
-                {ACTIONS[a].emoji} {ACTIONS[a].label}
+              <button key={a} type="button" onClick={() => pick(a)} className="btn btn-soft flex-col gap-0 px-1 py-2.5">
+                <span className="text-xl">{ACTIONS[a].emoji}</span><span className="text-sm">{ACTIONS[a].label}</span>
               </button>
             ))}
           </div>
         )}
         </>
       ) : (
-        <section className={`card p-5 text-center ${result.right ? 'border-leaf-400 bg-leaf-50' : 'border-red-300 bg-red-50'}`}>
-          {result.picked === null ? (
-            <>
-              <p className="text-3xl font-black text-amber-500">🎰 Blackjack!</p>
-              <p className="mt-1 font-bold">Neem 3 poffen. Je verdient het.</p>
-            </>
-          ) : result.right ? (
-            <>
-              <p className="text-3xl font-black text-leaf-700">✔ Goed!</p>
-              <p className="mt-1 font-bold">{result.poffen === 2 ? `${ACTIONS[hand.best].label} = 2 poffen!` : 'Neem een pof 💨'}</p>
-            </>
-          ) : (
-            <>
-              <p className="text-3xl font-black text-red-600">✖ Fout! Jilla time 👮</p>
-              <p className="mt-1 text-sm">
-                {handName(hand.p1.rank, hand.p2.rank)} tegen een {hand.dealer.rank}: <b>{ACTIONS[hand.best].emoji} {ACTIONS[hand.best].label}</b>
-              </p>
-            </>
-          )}
-          {result.coins && (result.coins.keuken
-            ? <p className="mt-2 text-sm font-bold text-leaf-700">🍳 Keuken: {result.right && hand.level === 'pro' ? 'weer een stap dichterbij!' : 'deze telt niet (alleen goede Pro-handen)'}</p>
-            : <p className={`mt-2 text-2xl font-black ${result.coins.total >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
+        <section className={`card p-4 text-center ${result.right ? 'border-leaf-400 bg-leaf-50' : 'border-red-300 bg-red-50'}`}>
+          <div className="flex items-center justify-center gap-3">
+            <p className={`text-2xl font-black ${result.picked === null ? 'text-amber-500' : result.right ? 'text-leaf-700' : 'text-red-600'}`}>
+              {result.picked === null ? '🎰 Blackjack!' : result.right ? '✔ Goed!' : '✖ Fout!'}
+            </p>
+            {result.coins && !result.coins.keuken && (
+              <p className={`text-xl font-black ${result.coins.total >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
                 {result.coins.total >= 0 ? '+' : ''}{fmt(result.coins.total)} <TokenIcon />
-                {result.coins.bonus > 0 && <span className="block text-xs font-bold text-leaf-700">incl. +{result.coins.bonus} boekje-bonus 📖</span>}
-              </p>)}
+              </p>
+            )}
+          </div>
+          <p className="mt-1 text-sm font-bold">
+            {result.picked === null ? 'Neem 3 poffen. Je verdient het.'
+              : result.right ? (result.poffen === 2 ? `${ACTIONS[hand.best].label} = 2 poffen!` : 'Neem een pof 💨')
+              : <>Jilla time 👮 · het was <b>{ACTIONS[hand.best].emoji} {ACTIONS[hand.best].label}</b></>}
+            {result.coins && !result.coins.keuken && result.coins.bonus > 0 && <span className="text-leaf-700"> · +{result.coins.bonus} boekje-bonus 📖</span>}
+          </p>
+          {result.coins?.keuken && <p className="mt-1 text-xs font-bold text-leaf-700">🍳 {result.right && hand.level === 'pro' ? 'Weer een stap dichterbij!' : 'Deze telt niet (alleen goede Pro-handen)'}</p>}
           <PlayOutView hand={hand} result={result} />
           {round && upNext
-            ? <button type="button" onClick={nextPlayer} className="btn btn-primary mt-4 w-full py-3">Telefoon naar {upNext.name} ▶</button>
-            : <button type="button" onClick={() => next()} className="btn btn-primary mt-4 w-full py-3">Volgende hand ▶</button>}
+            ? <button type="button" onClick={nextPlayer} className="btn btn-primary mt-3 w-full py-3">Telefoon naar {upNext.name} ▶</button>
+            : <button type="button" onClick={() => next()} className="btn btn-primary mt-3 w-full py-3">Volgende hand ▶</button>}
         </section>
       )}
 
+      {/* small score line; everything else lives under "Stats & ranglijst" */}
       {round?.started ? (
-        <section className="card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-black">📊 Stand van het rondje</h2>
-            <button type="button" onClick={() => setRound({ ...round, finished: true })} className="btn btn-ghost btn-sm">🏁 Afronden</button>
+        <section className="card p-3">
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="text-sm font-black">📊 Stand</h2>
+            <button type="button" onClick={() => setRound({ ...round, finished: true })} className="btn btn-ghost btn-sm py-1">🏁 Afronden</button>
           </div>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {round.players.map((p, i) => (
-              <li key={p.key} className={`flex items-center gap-2 rounded-2xl px-2 py-1 text-sm ${i === round.turn ? 'bg-leaf-100' : ''}`}>
+              <li key={p.key} className={`flex items-center gap-2 rounded-xl px-2 py-0.5 text-sm ${i === round.turn ? 'bg-leaf-100' : ''}`}>
                 {p.profile ? <Avatar profile={p.profile} size="xs" /> : <span className="w-6 text-center">✍️</span>}
                 <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
                 <span className="text-xs text-leaf-800/50">{p.wrong}❌ · 🔥{p.best}</span>
@@ -322,29 +327,31 @@ export function HitOrStand() {
             ))}
           </ul>
         </section>
-      ) : <section className="card grid grid-cols-4 gap-1 p-3 text-center">
-        {[[score.right, 'Goed', 'text-leaf-700'], [score.wrong, 'Jilla', 'text-red-600'], [score.streak, 'Reeks 🔥', 'text-amber-600'], [Math.max(saved.best, mine?.best_streak ?? 0), 'Record', 'text-leaf-700']].map(([v, l, c]) => (
-          <div key={l as string}>
-            <p className={`text-2xl font-black ${c}`}>{v}</p>
-            <p className="text-[10px] font-bold uppercase text-leaf-800/50">{l}</p>
-          </div>
-        ))}
-      </section>}
+      ) : (
+        <p className="text-center text-sm font-bold text-leaf-800/60">
+          ✔ {score.right} · ✖ {score.wrong} · 🔥 {score.streak} <span className="text-leaf-800/40">(record {Math.max(saved.best, mine?.best_streak ?? 0)})</span>
+        </p>
+      )}
       </>}
 
-      <CrewBoard crew={crew} people={[me, ...friends]} meId={me.id} />
-      {betsOn && <RichList wallets={wallets} people={[me, ...friends]} meId={me.id} />}
+      <button type="button" onClick={() => toggle('stats')} aria-expanded={openPanel === 'stats'}
+        className="card flex w-full items-center justify-between px-4 py-3 text-sm font-black">
+        📊 Stats, ranglijst en uitleg <span className="text-leaf-600">{openPanel === 'stats' ? '▴' : '▾'}</span>
+      </button>
+      {openPanel === 'stats' && (
+        <div className="space-y-3">
+          <CrewBoard crew={crew} people={[me, ...friends]} meId={me.id} />
+          {betsOn && <RichList wallets={wallets} people={[me, ...friends]} meId={me.id} />}
+          <div className="card space-y-1 p-4 text-sm text-leaf-800/70">
+            <p className="font-black text-leaf-900">Hoe werkt het?</p>
+            <p>Je krijgt twee kaarten, de dealer één. Kies de zet uit de blackjack-<b>basisstrategie</b>.</p>
+            <p>✔ Goed = 1 pof · goede <b>Double</b> of <b>Split</b> = 2 poffen · <b>Blackjack</b> = 3 poffen · ✖ fout = Jilla.</p>
+            <p>🟢 Makkelijk = voor de hand liggend · 🟡 Normaal = harde 9 t/m 16 · 🔴 Pro = soft hands, lastige paren en valkuilen.</p>
+          </div>
+        </div>
+      )}
 
       {celebrate.length > 0 && <BadgeCelebration badges={celebrate} onClose={() => setCelebrate([])} />}
-
-      <details className="text-sm text-leaf-800/70">
-        <summary className="cursor-pointer font-bold">Hoe werkt het?</summary>
-        <div className="mt-2 space-y-1">
-          <p>Je krijgt twee kaarten, de dealer één. Kies de zet uit de blackjack-<b>basisstrategie</b>.</p>
-          <p>✔ Goed = 1 pof · goede <b>Double</b> of <b>Split</b> = 2 poffen · <b>Blackjack</b> = 3 poffen · ✖ fout = Jilla.</p>
-          <p>🟢 Makkelijk = voor de hand liggend · 🟡 Normaal = harde 9 t/m 16 · 🔴 Pro = soft hands, lastige paren en valkuilen.</p>
-        </div>
-      </details>
     </div>
   )
 }
@@ -352,10 +359,10 @@ export function HitOrStand() {
 function PlayingCard({ c }: { c: Card }) {
   const red = c.suit === '♥' || c.suit === '♦'
   return (
-    <div className={`flex h-28 w-20 flex-col justify-between rounded-2xl bg-white p-2 shadow-md ${red ? 'text-red-600' : 'text-leaf-950'}`}>
-      <span className="text-left text-lg font-black leading-none">{c.rank}</span>
-      <span className="text-center text-3xl leading-none">{c.suit}</span>
-      <span className="rotate-180 text-left text-lg font-black leading-none">{c.rank}</span>
+    <div className={`flex h-24 w-[4.25rem] flex-col justify-between rounded-xl bg-white p-1.5 shadow-md ${red ? 'text-red-600' : 'text-leaf-950'}`}>
+      <span className="text-left text-base font-black leading-none">{c.rank}</span>
+      <span className="text-center text-2xl leading-none">{c.suit}</span>
+      <span className="rotate-180 text-left text-base font-black leading-none">{c.rank}</span>
     </div>
   )
 }

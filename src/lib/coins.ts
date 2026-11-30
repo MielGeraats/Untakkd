@@ -17,7 +17,7 @@ export type Wallet = {
 }
 
 export const COINS = {
-  start: 1000, daily: 50, checkin: 50, baapring: 100, badge: 250, like: 5, loan: 500, keuken: 300, keukenHands: 10, bookBonus: 0.1,
+  start: 1000, daily: 50, checkin: 50, baapring: 100, badge: 25, like: 5, loan: 500, keuken: 300, keukenHands: 10, bookBonus: 0.1,
 }
 export const BROKE = 10 // below this you can't bet anymore
 export const BETS = [10, 25, 50, 100] as const
