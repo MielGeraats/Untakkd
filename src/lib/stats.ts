@@ -24,7 +24,10 @@ export type GameTotals = { games: number; poffen: number; bouncers: number; pali
 const NO_GAMES: GameTotals = { games: 0, poffen: 0, bouncers: 0, palindromen: 0, jillas: 0 }
 
 /** game: De Baapring career totals (optional; badges for the game stay at 0 without it). */
-export type HosTotals = { hands: number; right_answers: number; best_streak: number; pro_right: number; blackjacks: number }
+export type HosTotals = {
+  hands: number; right_answers: number; best_streak: number; pro_right: number; blackjacks: number
+  peak?: number; allin_wins?: number; loans?: number // Tak Tokens
+}
 const NO_HOS: HosTotals = { hands: 0, right_answers: 0, best_streak: 0, pro_right: 0, blackjacks: 0 }
 
 /** hos: Hit or Stand totals (optional, like game). */
@@ -100,7 +103,12 @@ export type Badge = {
   next: number | null // threshold of the next level, null when maxed out
   earned: boolean
   special?: boolean
+  /** every level with its title and the number you need (for the level list) */
+  ladder: { level: number; at: number; title: string }[]
 }
+
+/** Titles for levels beyond a badge's own names. */
+const OVERFLOW = ['Final Boss 💀', 'Final Boss (echt nu)', 'Secret Boss 👹', 'New Game+', 'Er zijn geen levels meer, doe ff kalm 😮‍💨']
 
 type Def = {
   id: string
@@ -186,6 +194,13 @@ const DEFS: Def[] = [
     desc: '{n} Pro-handen goed', levels: [10, 50, 150, 300], metric: (s) => s.hos.pro_right },
   { id: 'hos-blackjack', emoji: '🎰', titles: ['Natural', 'Jackpot', 'Lucky Luke', 'Getrouwd met Vrouwe Fortuna'],
     desc: '{n} keer blackjack', levels: [1, 5, 20, 50], metric: (s) => s.hos.blackjacks },
+  // Tak Tokens
+  { id: 'hos-rich', emoji: '💰', titles: ['Kleine Garnaal', 'Danny Ocean', 'Gringotts-kluis', 'Smaug op z’n Goudberg'],
+    desc: 'Ooit {n} 🪙 Tak Tokens gehad', levels: [2500, 5000, 10000, 25000], metric: (s) => (s.hos.peak ?? 0) },
+  { id: 'hos-allin', emoji: '🎲', titles: ['YOLO', 'All-in Andy', 'Leeroy Jenkins', 'I Am The One Who Knocks'],
+    desc: '{n}× all-in gegaan en gewonnen', levels: [1, 5, 10, 25], metric: (s) => s.hos.allin_wins ?? 0 },
+  { id: 'hos-saul', emoji: '🧑‍⚖️', titles: ['Better Call Saul', 'Failliet', 'Lannister Betaalt Z’n Schulden (niet)', 'Het Huis Wint Altijd'],
+    desc: '{n}× geld geleend bij Saul', levels: [1, 3, 5, 10], metric: (s) => s.hos.loans ?? 0 },
   { id: 'monday', emoji: '😩', titles: ['Breek de Week', 'Haat Maandagen', 'Garfield'],
     desc: '{n}× op maandagochtend ingecheckt', levels: [1, 5, 10], metric: (s) => s.mondayMornings },
 ]
@@ -195,8 +210,15 @@ export function computeBadges(stats: UserStats): Badge[] {
     const current = d.metric(stats)
     const level = d.levels.filter((t) => current >= t).length
     const next = d.levels[level] ?? null
-    const title = d.titles[Math.min(Math.max(level, 1), d.titles.length) - 1]
+    // more levels than titles? then it's boss time, and after that we milk it
+    const titleAt = (l: number) => {
+      const lvl = Math.max(l, 1)
+      if (lvl <= d.titles.length) return d.titles[lvl - 1]
+      return OVERFLOW[Math.min(lvl - d.titles.length - 1, OVERFLOW.length - 1)]
+    }
+    const title = titleAt(level)
     return {
+      ladder: d.levels.map((at, i) => ({ level: i + 1, at, title: titleAt(i + 1) })),
       id: d.id, emoji: d.emoji, name: title,
       desc: d.desc.replace('{n}', String(next ?? d.levels[d.levels.length - 1])),
       level, maxLevel: d.levels.length, current,
@@ -214,6 +236,6 @@ const SPECIAL: Record<string, Pick<Badge, 'emoji' | 'name' | 'desc'>> = {
 
 export function specialBadges(ids: string[] | null | undefined): Badge[] {
   return (ids ?? []).filter((id) => SPECIAL[id]).map((id) => ({
-    id: `special-${id}`, ...SPECIAL[id], level: 1, maxLevel: 1, current: 1, from: 1, next: null, earned: true, special: true,
+    id: `special-${id}`, ...SPECIAL[id], level: 1, maxLevel: 1, current: 1, from: 1, next: null, earned: true, special: true, ladder: [],
   }))
 }

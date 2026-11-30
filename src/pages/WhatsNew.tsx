@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe } from '../lib/auth'
-import { lastSeenUpdate, markUpdatesSeen, visibleUpdates } from '../lib/changelog'
+import { markUpdatesSeen, seenUpdates, visibleUpdates } from '../lib/changelog'
 
 /** ✨ Wat is er nieuw: the newest features, newest first. */
 export function WhatsNew() {
   const me = useMe()
-  const [seenBefore] = useState(lastSeenUpdate) // highlight what was new when you opened this
-  useEffect(() => { markUpdatesSeen() }, [])
+  const [seenBefore] = useState(() => seenUpdates(me)) // highlight what was new when you opened this
+  useEffect(() => { markUpdatesSeen(me) }, [me])
   const list = visibleUpdates(me)
 
   return (
@@ -15,7 +15,7 @@ export function WhatsNew() {
       <h1 className="page-title mb-1">✨ Wat is er nieuw</h1>
       <p className="mb-3 text-sm text-leaf-800/60">De nieuwste features van Untakkd, vers van de pers.</p>
       {list.map((u) => {
-        const fresh = u.id > seenBefore
+        const fresh = !seenBefore.has(u.id)
         const day = new Date(u.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })
         const body = (
           <>

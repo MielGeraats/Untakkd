@@ -9,6 +9,7 @@ import { Empty, Spinner } from '../components/Spinner'
 import { useMe } from '../lib/auth'
 import { visibleGames } from '../lib/games'
 import { unseenUpdates } from '../lib/changelog'
+import { wrappedSeason, wrappedYear } from '../lib/wrapped'
 import { CHECKIN_SELECT, normalizeCheckin, withSessions } from '../lib/queries'
 import { supabase } from '../lib/supabase'
 import type { Checkin } from '../lib/types'
@@ -41,6 +42,13 @@ export function Feed() {
     <div>
       <InstallHint />
       <NewStuff />
+      {wrappedSeason() && (
+        <Link to="/wrapped" className="card mb-4 flex items-center gap-3 border-0 bg-gradient-to-r from-leaf-600 to-violet-700 p-4 text-white">
+          <span className="text-3xl">🎁</span>
+          <span className="flex-1"><span className="block font-black">Je Untakkd Wrapped {wrappedYear()} staat klaar</span><span className="block text-sm text-white/80">Je jaar in strains, plekken en maten</span></span>
+          <span className="font-black">▶</span>
+        </Link>
+      )}
       <UpcomingPlans meId={me.id} />
       {visibleGames(me).length > 0 && <Link to="/spellen" className="card mb-4 flex items-center gap-3 border-amber-300 bg-gradient-to-r from-amber-50 to-white p-4 hover:bg-white">
         <span className="text-3xl">🎮</span>

@@ -349,29 +349,58 @@ function FriendsOf({ user, isMe }: { user: Profile; isMe: boolean }) {
 }
 
 function BadgeCard({ b }: { b: Badge }) {
+  const [open, setOpen] = useState(false)
   // the bar shows the same as the text under it: current / next (e.g. 3 / 10 = 30%)
   const pct = b.next ? Math.min(100, (b.current / b.next) * 100) : 100
   const maxed = b.earned && !b.next
+  const nextTitle = b.ladder.find((l) => l.level === b.level + 1)?.title
+  const hasLadder = b.ladder.length > 1
   return (
-    <div className={`card relative p-4 ${b.special ? 'border-amber-300 bg-gradient-to-br from-amber-100 to-white' : b.earned ? '' : 'opacity-55'}`}>
-      {b.earned && b.maxLevel > 1 && (
-        <span className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-black ${maxed ? 'bg-amber-400 text-white' : 'bg-leaf-600 text-white'}`}>
-          {maxed ? 'MAX 👑' : `LVL ${b.level}`}
-        </span>
-      )}
-      {b.special && <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-white">UNIEK</span>}
-      <div className={`text-3xl ${b.earned ? '' : 'grayscale'}`}>{b.emoji}</div>
-      <p className="mt-1 font-black leading-tight">{b.name}</p>
-      <p className="text-xs text-leaf-800/60">{b.desc}</p>
-      {!b.special && !maxed && (
-        <>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-leaf-100">
-            <div className="h-full rounded-full bg-leaf-500" style={{ width: `${pct}%` }} />
-          </div>
-          <p className="mt-1 text-[11px] font-bold text-leaf-800/50">
-            {b.current} / {b.next} {b.earned ? `→ Lvl ${b.level + 1}` : ''}
-          </p>
-        </>
+    <div className={`card relative p-4 ${open ? 'col-span-2' : ''} ${b.special ? 'border-amber-300 bg-gradient-to-br from-amber-100 to-white' : b.earned ? '' : 'opacity-55'} ${open ? '!opacity-100' : ''}`}>
+      <button type="button" disabled={!hasLadder} onClick={() => setOpen((o) => !o)} className="block w-full text-left disabled:cursor-default" aria-expanded={open}>
+        {b.earned && b.maxLevel > 1 && (
+          <span className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-black ${maxed ? 'bg-amber-400 text-white' : 'bg-leaf-600 text-white'}`}>
+            {maxed ? 'MAX 👑' : `LVL ${b.level}`}
+          </span>
+        )}
+        {b.special && <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-white">UNIEK</span>}
+        <div className={`text-3xl ${b.earned ? '' : 'grayscale'}`}>{b.emoji}</div>
+        <p className="mt-1 font-black leading-tight">{b.name}</p>
+        <p className="text-xs text-leaf-800/60">{b.desc}</p>
+        {!b.special && !maxed && (
+          <>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-leaf-100">
+              <div className="h-full rounded-full bg-leaf-500" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] font-bold text-leaf-800/50">
+              {b.current} / {b.next} {b.earned ? `→ Lvl ${b.level + 1}` : ''}
+            </p>
+            {b.earned && nextTitle && nextTitle !== b.name && (
+              <p className="mt-0.5 text-[11px] font-bold text-leaf-700">Volgende: <span className="italic">{nextTitle}</span></p>
+            )}
+          </>
+        )}
+        {hasLadder && <p className="mt-1 text-[11px] font-bold text-leaf-600">{open ? '▴ Minder' : `▾ Alle ${b.ladder.length} levels`}</p>}
+      </button>
+
+      {open && (
+        <ol className="mt-3 space-y-1.5 border-t border-leaf-100 pt-3">
+          {b.ladder.map((l) => {
+            const reached = b.level >= l.level
+            const current = b.level === l.level
+            return (
+              <li key={l.level} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${current ? 'bg-leaf-100' : ''}`}>
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${reached ? 'bg-leaf-600 text-white' : 'bg-leaf-100 text-leaf-800/50'}`}>
+                  {reached ? '✓' : l.level}
+                </span>
+                <span className={`min-w-0 flex-1 ${reached ? 'font-black' : 'font-bold text-leaf-800/60'}`}>{l.title}</span>
+                <span className="shrink-0 text-xs font-bold text-leaf-800/50">{l.at}×</span>
+                {current && <span className="shrink-0 text-[10px] font-black text-leaf-700">JIJ</span>}
+              </li>
+            )
+          })}
+          {maxed && <li className="px-2 pt-1 text-center text-xs font-bold text-leaf-800/50">Er zijn geen levels meer. Doe ff kalm 😮‍💨</li>}
+        </ol>
       )}
     </div>
   )

@@ -8,6 +8,8 @@ import { recordBadges } from '../lib/badgeEvents'
 import { splitFriendships, useFriendships } from '../lib/friends'
 import { fetchHosStats, recordHos, recordHosFor, type HosStats } from '../lib/hosStats'
 import { PlayerOrder, type BasePlayer } from '../components/PlayerOrder'
+import { BetPicker, BrokePanel, RichList, WalletBar } from '../components/CoinBits'
+import { BROKE, COINS, claimDaily, fetchWallets, fmt, payout, settleHand, takeLoan, type Wallet } from '../lib/coins'
 import { computeBadges, computeStats, type Badge } from '../lib/stats'
 import type { Profile } from '../lib/types'
 import {
@@ -16,10 +18,10 @@ import {
 } from '../lib/hitorstand'
 
 const STORAGE = 'untakkd:hitorstand'
-type Saved = { mode: Mode; best: number; casual?: boolean } // casual = spek en bonen: nothing is saved
-type Result = { picked: Action | null; right: boolean; poffen: number } // picked null = blackjack
+type Saved = { mode: Mode; best: number; casual?: boolean; bets?: boolean; bet?: number } // casual = spek en bonen: nothing is saved; bets = play for Tak Tokens
+type Result = { picked: Action | null; right: boolean; poffen: number; coins?: { bet: number; net: number; bonus: number; total: number; keuken?: boolean } } // picked null = blackjack
 // Rondje: one phone goes round the circle, one hand each
-type RoundPlayer = BasePlayer & { right: number; wrong: number; streak: number; best: number }
+type RoundPlayer = BasePlayer & { right: number; wrong: number; streak: number; best: number; chips?: number } // chips: guests' coins for this rondje
 type Round = { players: RoundPlayer[]; turn: number; started: boolean; finished?: boolean }
 const ROUND_KEY = 'untakkd:hitorstand:round'
 const newPlayer = (p: BasePlayer): RoundPlayer => ({ ...p, right: 0, wrong: 0, streak: 0, best: 0 })
@@ -60,13 +62,14 @@ export function HitOrStand() {
     if (result) return
     const right = a === null || a === hand.best
     const poffen = a === null ? 3 : right ? (a === 'DOUBLE' || a === 'SPLIT' ? 2 : 1) : 0
-    setResult({ picked: a, right, poffen })
+    setResult({ picked: a, right, poffen, coins: settleCoins(a, right) })
     navigator.vibrate?.(right ? 30 : [60, 40, 60])
 
     // Rondje: the score goes to whoever's turn it is
     if (round && playing) {
       const streak = right ? playing.streak + 1 : 0
-      setRound({ ...round, players: round.players.map((p, i) => i === round.turn
+      // (functional update: the guest's coins are updated in the same moment)
+      setRound((r) => r && { ...r, players: r.players.map((p, i) => i === r.turn
         ? { ...p, right: p.right + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak, best: Math.max(p.best, streak) } : p) })
       if (saved.casual || !playing.userId) return // spek en bonen / guests: nothing saved
       if (playing.userId !== me.id) {
@@ -88,6 +91,7 @@ export function HitOrStand() {
   function saveMine(right: boolean, blackjack: boolean, streak: number) {
     recordHos(right, hand.level, blackjack, streak).then((after) => {
       if (!after) return
+      after = { ...after, peak: mine?.peak, allin_wins: mine?.allin_wins, loans: mine?.loans }
       const unlocked = hosBadges(after).filter((b) => b.level > (hosBadges(mine).find((x) => x.id === b.id)?.level ?? 0))
       setMine(after)
       setCrew((c) => new Map(c).set(me.id, after))
@@ -120,6 +124,57 @@ export function HitOrStand() {
     setRound({ ...round, turn: (round.turn + 1) % round.players.length })
     next()
   }
+  // ---- Tak Tokens ----
+  const [wallets, setWallets] = useState<Map<string, Wallet>>(new Map())
+  const [coinBusy, setCoinBusy] = useState(false)
+  const [keuken, setKeuken] = useState(false) // broke and earning it back with Pro hands
+  useEffect(() => { fetchWallets(crewKey.split(',')).then(setWallets).catch(() => {}) }, [crewKey])
+  const betsOn = Boolean(saved.bets) && !saved.casual
+  const bettor: BasePlayer & { chips?: number } = playing ?? { key: `u:${me.id}`, userId: me.id, name: 'jou', profile: me }
+  const wallet = bettor.userId ? wallets.get(bettor.userId) : undefined
+  const balance = bettor.userId ? wallet?.balance ?? COINS.start : bettor.chips ?? COINS.start
+  const broke = betsOn && balance < BROKE
+  const bet = broke ? 0 : Math.max(1, Math.min(saved.bet ?? 25, balance))
+  const putWallet = (w: Wallet) => setWallets((m) => new Map(m).set(w.user_id, w))
+  useEffect(() => { if (!broke) setKeuken(false) }, [broke])
+  // coin badges (rich, all-in, Saul) come from the wallet: celebrate when they go up
+  const coinBadgeCheck = (w: Wallet) => {
+    if (w.user_id !== me.id || saved.casual) return
+    const before = hosBadges(mine)
+    const merged = { ...(mine ?? { user_id: me.id, hands: 0, right_answers: 0, wrong: 0, best_streak: 0, pro_right: 0, blackjacks: 0 }), peak: w.peak, allin_wins: w.allin_wins, loans: w.loans }
+    const unlocked = hosBadges(merged).filter((b) => b.level > (before.find((x) => x.id === b.id)?.level ?? 0))
+    setMine(merged)
+    if (unlocked.length) { setCelebrate(unlocked); recordBadges(unlocked, new Set(unlocked.map((u) => u.id))).catch(() => {}) }
+  }
+  async function claim() {
+    setCoinBusy(true)
+    try { putWallet(await claimDaily()) } catch { /* already claimed */ }
+    setCoinBusy(false)
+  }
+  async function loan() {
+    setCoinBusy(true)
+    try { const w = await takeLoan(); putWallet(w); coinBadgeCheck(w); setKeuken(false) } catch { /* not broke */ }
+    setCoinBusy(false)
+  }
+  function guestLoan() { // guests have no wallet: Saul lends them 500 for this rondje
+    if (round && playing && !playing.userId) setRound({ ...round, players: round.players.map((p, i) => (i === round.turn ? { ...p, chips: (p.chips ?? COINS.start) + COINS.loan } : p)) })
+  }
+  /** Settle the coins for this hand; returns what to show in the result. */
+  function settleCoins(a: Action | null, right: boolean): Result['coins'] {
+    if (!betsOn) return undefined
+    if (broke) {
+      if (bettor.userId) settleHand(bettor.userId, 0, 0, false, hand.level, right).then(putWallet).catch(() => {})
+      return { bet: 0, net: 0, bonus: 0, total: 0, keuken: true }
+    }
+    const c = payout(playOut(hand, a).net, bet, right)
+    if (bettor.userId) {
+      settleHand(bettor.userId, bet, c.net, bet >= balance, hand.level, right).then((w) => { putWallet(w); coinBadgeCheck(w) }).catch(() => {})
+    } else if (round) {
+      setRound((r) => r && { ...r, players: r.players.map((p, i) => (i === r.turn ? { ...p, chips: (p.chips ?? COINS.start) + c.total } : p)) })
+    }
+    return { bet, ...c }
+  }
+
   const upNext = round?.started ? round.players[(round.turn + 1) % round.players.length] : null
 
   const lvl = DIFFICULTY[hand.level]
@@ -171,6 +226,14 @@ export function HitOrStand() {
         </span>
       </button>
 
+      <button type="button" role="switch" aria-checked={Boolean(saved.bets)} onClick={() => setSaved((v) => ({ ...v, bets: !v.bets }))}
+        className={`-mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left ${saved.bets ? 'bg-amber-100' : 'bg-white/60'}`}>
+        <span className="flex-1 text-sm font-bold">🪙 Met inzet <span className="font-semibold text-leaf-800/50">{saved.casual ? '(niet bij spek en bonen)' : '(speel om Tak Tokens)'}</span></span>
+        <span className={`relative h-6 w-11 rounded-full transition ${saved.bets ? 'bg-amber-500' : 'bg-leaf-200'}`}>
+          <span className={`absolute top-1 size-4 rounded-full bg-white shadow transition-all ${saved.bets ? 'left-6' : 'left-1'}`} />
+        </span>
+      </button>
+
       <p className="-mt-2 text-center text-xs font-bold text-leaf-800/50">
         {roundDone ? `🎉 Alle ${situationCount(saved.mode)} situaties gehad! Ze komen nu opnieuw.` : `${seen.size + 1} / ${situationCount(saved.mode)} situaties gezien`}
       </p>
@@ -181,6 +244,11 @@ export function HitOrStand() {
           <p className="flex-1"><span className="block text-xs font-bold uppercase text-leaf-800/50">Aan de beurt</span><span className="text-lg font-black">{playing.name}</span></p>
           <span className="text-right text-xs font-bold text-leaf-800/60">{playing.right} goed<br />🔥 {playing.streak}</span>
         </div>
+      )}
+
+      {betsOn && (
+        <WalletBar name={bettor.userId === me.id ? 'jou' : bettor.name} balance={balance} wallet={wallet}
+          onClaim={bettor.userId === me.id ? claim : undefined} busy={coinBusy} />
       )}
 
       {/* the table */}
@@ -198,8 +266,15 @@ export function HitOrStand() {
         <p className="mt-2 text-center text-sm font-bold text-white/70">{handName(hand.p1.rank, hand.p2.rank)}</p>
       </section>
 
-      {!result ? (
-        blackjack ? (
+      {!result && broke && !keuken ? (
+        <BrokePanel name={bettor.userId === me.id ? 'Je' : bettor.name} canLoan={bettor.userId === me.id || !bettor.userId}
+          onLoan={bettor.userId ? loan : guestLoan} busy={coinBusy}
+          keuken={wallet?.keuken_progress ?? 0} onKeuken={() => { setKeuken(true); if (saved.mode !== 'pro') setMode('pro') }} />
+      ) : !result ? (
+        <>
+        {betsOn && !broke && <BetPicker bet={bet} balance={balance} onBet={(n) => setSaved((v) => ({ ...v, bet: n }))} />}
+        {betsOn && broke && <p className="text-center text-sm font-bold text-leaf-700">🍳 In de keuken: {wallet?.keuken_progress ?? 0}/{COINS.keukenHands} Pro-handen goed</p>}
+        {blackjack ? (
           <button type="button" onClick={() => pick(null)} className="btn w-full bg-amber-400 py-5 text-xl text-white shadow-lg">
             🎰 BLACKJACK! Claim je 3 poffen
           </button>
@@ -211,7 +286,8 @@ export function HitOrStand() {
               </button>
             ))}
           </div>
-        )
+        )}
+        </>
       ) : (
         <section className={`card p-5 text-center ${result.right ? 'border-leaf-400 bg-leaf-50' : 'border-red-300 bg-red-50'}`}>
           {result.picked === null ? (
@@ -232,6 +308,12 @@ export function HitOrStand() {
               </p>
             </>
           )}
+          {result.coins && (result.coins.keuken
+            ? <p className="mt-2 text-sm font-bold text-leaf-700">🍳 Keuken: {result.right && hand.level === 'pro' ? 'weer een stap dichterbij!' : 'deze telt niet (alleen goede Pro-handen)'}</p>
+            : <p className={`mt-2 text-2xl font-black ${result.coins.total >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
+                {result.coins.total >= 0 ? '+' : ''}{fmt(result.coins.total)} 🪙
+                {result.coins.bonus > 0 && <span className="block text-xs font-bold text-leaf-700">incl. +{result.coins.bonus} boekje-bonus 📖</span>}
+              </p>)}
           <PlayOutView hand={hand} result={result} />
           {round && upNext
             ? <button type="button" onClick={nextPlayer} className="btn btn-primary mt-4 w-full py-3">Telefoon naar {upNext.name} ▶</button>
@@ -267,6 +349,7 @@ export function HitOrStand() {
       </>}
 
       <CrewBoard crew={crew} people={[me, ...friends]} meId={me.id} />
+      {betsOn && <RichList wallets={wallets} people={[me, ...friends]} meId={me.id} />}
 
       {celebrate.length > 0 && <BadgeCelebration badges={celebrate} onClose={() => setCelebrate([])} />}
 

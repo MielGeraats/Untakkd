@@ -151,7 +151,15 @@ export function CheckinCard({ c, commentCount, linkToDetail = true }: { c: Check
             🔄 Zelfde rotation
           </Link>
         )}
-        {joined && <span className="ml-auto pr-3 text-xs font-bold text-leaf-700/70">🔄 Jij zat erbij</span>}
+        {joined && (
+          <span className="ml-auto flex items-center gap-1.5 pr-3 text-xs font-bold text-leaf-700">
+            <span className="relative">
+              🔄
+              <span aria-label="Ingecheckt" className="absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full bg-leaf-600 text-[9px] font-black text-white ring-2 ring-white">✓</span>
+            </span>
+            Jij zat erbij
+          </span>
+        )}
       </footer>
     </article>
   )

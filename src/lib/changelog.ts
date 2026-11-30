@@ -1,5 +1,6 @@
 import { canSeeBaapring } from './baapring'
 import { canSeeHitOrStand } from './games'
+import { canSeeWrapped } from './wrapped'
 import type { Profile } from './types'
 
 /**
@@ -17,6 +18,8 @@ export type Update = {
 }
 
 export const UPDATES: Update[] = [
+  { id: 17, date: '2026-11-30', emoji: '🎁', title: 'Untakkd Wrapped', text: 'Je jaar als story: top-strains, favoriete plek, blowmaatje, hoe vaak je draaide en je blowtype. Deel ’m als plaatje!', link: '/wrapped', visible: canSeeWrapped },
+  { id: 16, date: '2026-11-30', emoji: '🪙', title: 'Tak Tokens', text: 'Zet in bij Hit or Stand. Verdien tokens met check-ins, badges en De Baapring, haal je dagelijkse toelage op, en blut? Better Call Saul.', link: '/hitorstand', visible: canSeeHitOrStand },
   { id: 15, date: '2026-11-30', emoji: '👥', title: 'Hit or Stand: rondje', text: 'Speel met de hele kring op één telefoon: sleep de volgorde goed, ieder één hand, en wie het slechtst naar het boekje luistert draait de volgende.', link: '/hitorstand', visible: canSeeHitOrStand },
   { id: 14, date: '2026-11-30', emoji: '🧙', title: 'Badges met nerd-namen', text: 'Alle badges kregen een upgrade: van Padawan tot Gandalf de Witte, Bilbo Draaiggins, Gamwise Samgee, Heisenberg, Snorlax en Kachigga!', link: '/u/' },
   { id: 13, date: '2026-11-30', emoji: '🃏', title: 'Hit or Stand', text: 'Raad de juiste blackjack-zet. Met moeilijkheden, geen herhaalde situaties, uitgespeelde handen, stats en badges.', link: '/hitorstand', visible: canSeeHitOrStand },
@@ -35,7 +38,24 @@ export const UPDATES: Update[] = [
 ]
 
 const KEY = 'untakkd:updates-seen'
-export const visibleUpdates = (me: Pick<Profile, 'special_badges'>) => UPDATES.filter((u) => !u.visible || u.visible(me))
-export const lastSeenUpdate = () => Number(localStorage.getItem(KEY) ?? 0)
-export const markUpdatesSeen = () => localStorage.setItem(KEY, String(Math.max(...UPDATES.map((u) => u.id))))
-export const unseenUpdates = (me: Pick<Profile, 'special_badges'>) => visibleUpdates(me).filter((u) => u.id > lastSeenUpdate())
+type Viewer = Pick<Profile, 'special_badges'>
+
+export const visibleUpdates = (me: Viewer) => UPDATES.filter((u) => !u.visible || u.visible(me))
+
+/**
+ * Which updates you've actually seen (by id). Updates that were hidden from you (a game still in test)
+ * aren't marked seen, so they still show up as new once that game opens for everyone.
+ */
+export function seenUpdates(me: Viewer): Set<number> {
+  const raw = localStorage.getItem(KEY)
+  if (!raw) return new Set()
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return new Set(parsed.map(Number))
+    // older versions stored "everything up to this id": only count the ones you could see
+    return new Set(visibleUpdates(me).filter((u) => u.id <= Number(parsed)).map((u) => u.id))
+  } catch { return new Set() }
+}
+export const markUpdatesSeen = (me: Viewer) =>
+  localStorage.setItem(KEY, JSON.stringify([...new Set([...seenUpdates(me), ...visibleUpdates(me).map((u) => u.id)])]))
+export const unseenUpdates = (me: Viewer) => { const seen = seenUpdates(me); return visibleUpdates(me).filter((u) => !seen.has(u.id)) }
