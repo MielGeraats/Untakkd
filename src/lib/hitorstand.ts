@@ -233,19 +233,89 @@ export function playOut(hand: Hand, action: Action | null): PlayOut {
     played = [{ cards, bet: 1 }]
   }
 
+  return scoreHands(played, dealer, action === null)
+}
+
+/** Win, lose or push for each of your hands against the dealer, and the net result in bets. */
+function scoreHands(played: { cards: Card[]; bet: number }[], dealer: PlayOut['dealer'], natural: boolean): PlayOut {
   const hands: PlayedHand[] = played.map(({ cards, bet }) => {
     const sum = total(cards).sum
     const bust = sum > 21
-    const natural = action === null && isBlackjack(cards[0].rank, cards[1].rank)
     let outcome: Outcome
     if (bust) outcome = 'lose'
-    else if (natural) outcome = dealerBJ ? 'push' : 'blackjack'
-    else if (dealerBJ) outcome = 'lose'
-    else if (dealer.bust || sum > dSum) outcome = 'win'
-    else if (sum < dSum) outcome = 'lose'
+    else if (natural) outcome = dealer.blackjack ? 'push' : 'blackjack'
+    else if (dealer.blackjack) outcome = 'lose'
+    else if (dealer.bust || sum > dealer.sum) outcome = 'win'
+    else if (sum < dealer.sum) outcome = 'lose'
     else outcome = 'push'
     return { cards, sum, bust, bet, outcome }
   })
   const net = hands.reduce((n, h) => n + (h.outcome === 'blackjack' ? 1.5 : h.outcome === 'win' ? h.bet : h.outcome === 'lose' ? -h.bet : 0), 0)
   return { dealer, hands, net }
+}
+
+// ---------------------------------------------------------------------------
+// Blackjack: play a real hand yourself, as many moves as you like.
+// Rules: dealer stands on soft 17 and peeks for blackjack, blackjack pays 3:2, split once
+// (aces get one card each), no double after a split. So you never lose more than 2x your bet.
+// ---------------------------------------------------------------------------
+
+export type BjHand = { cards: Card[]; bet: number; done: boolean; split?: boolean }
+export type Bj = {
+  dealer: Card[] // [up card, hole card, ...what the dealer draws at the end]
+  hands: BjHand[]
+  active: number // the hand you're playing now
+  first: Action | null // your first move (null = you had blackjack), for the book bonus
+  result?: PlayOut // set when the hand is over
+}
+
+const handDone = (h: BjHand) => h.done || total(h.cards).sum >= 21
+
+/** New hand: two cards each. A blackjack on either side ends it right away. */
+export function bjDeal(): Bj {
+  const bj: Bj = { dealer: [randomCard(), randomCard()], hands: [{ cards: [randomCard(), randomCard()], bet: 1, done: false }], active: 0, first: null }
+  const [p1, p2] = bj.hands[0].cards
+  if (isBlackjack(p1.rank, p2.rank) || isBlackjack(bj.dealer[0].rank, bj.dealer[1].rank)) return bjFinish(bj)
+  return bj
+}
+
+/** What the book says for your first two cards. */
+export const bjBook = (bj: Bj) => bestMove(bj.hands[0].cards[0].rank, bj.hands[0].cards[1].rank, bj.dealer[0].rank)
+
+/** Can you make this move now? `afford`: you have enough for a second bet (double or split). */
+export function bjCan(bj: Bj, a: Action, afford: boolean) {
+  const h = bj.hands[bj.active]
+  if (!h || bj.result) return false
+  if (a === 'DOUBLE') return afford && h.cards.length === 2 && !h.split
+  if (a === 'SPLIT') return afford && bj.hands.length === 1 && h.cards.length === 2 && h.cards[0].rank === h.cards[1].rank
+  return true
+}
+
+/** Make a move on the hand you're playing; when all your hands are done, the dealer plays. */
+export function bjAct(bj: Bj, a: Action): Bj {
+  let hands = bj.hands.map((h) => ({ ...h, cards: [...h.cards] }))
+  const h = hands[bj.active]
+  if (a === 'HIT') h.cards.push(randomCard())
+  else if (a === 'STAND') h.done = true
+  else if (a === 'DOUBLE') { h.bet = 2; h.cards.push(randomCard()); h.done = true }
+  else {
+    const aces = h.cards[0].rank === 'A' // split aces get one card each, then stop
+    hands = h.cards.map((c) => ({ cards: [c, randomCard()], bet: 1, done: aces, split: true }))
+  }
+  for (const x of hands) if (handDone(x)) x.done = true
+  const next = { ...bj, hands, first: bj.first ?? a, active: hands.findIndex((x) => !x.done) }
+  return next.active === -1 ? bjFinish(next) : next
+}
+
+/** Dealer flips the hole card and draws to 17 (only if there's still something to play for). */
+function bjFinish(bj: Bj): Bj {
+  const dCards = [...bj.dealer]
+  const dealerBJ = isBlackjack(dCards[0].rank, dCards[1].rank)
+  const [p] = bj.hands
+  const natural = bj.hands.length === 1 && p.cards.length === 2 && !p.split && isBlackjack(p.cards[0].rank, p.cards[1].rank)
+  const allBust = bj.hands.every((h) => total(h.cards).sum > 21)
+  if (!dealerBJ && !natural && !allBust) while (total(dCards).sum < 17) dCards.push(randomCard())
+  const dSum = total(dCards).sum
+  const dealer = { cards: dCards, sum: dSum, bust: dSum > 21, blackjack: dealerBJ }
+  return { ...bj, dealer: dCards, hands: bj.hands.map((h) => ({ ...h, done: true })), active: -1, result: scoreHands(bj.hands, dealer, natural) }
 }
