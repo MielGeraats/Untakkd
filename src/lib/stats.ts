@@ -89,7 +89,7 @@ export function computeStats(checkins: Checkin[], rolledCount: number, game: Gam
     rolledCount,
     at420: hours.filter(({ h, m }) => (h === 4 || h === 16) && m >= 20 && m < 30).length,
     nightOwl: hours.filter(({ h }) => h >= 2 && h < 5).length,
-    wakeAndBake: hours.filter(({ h }) => h >= 9 && h < 12).length,
+    wakeAndBake: hours.filter(({ h }) => h >= 9 && h < 14).length,
   }
 }
 
@@ -197,7 +197,7 @@ const DEFS: Def[] = [
     desc: '{n}× inchecken tussen 2 en 5 uur ’s nachts', levels: [1, 5, 10, 25, 50], metric: (s) => s.nightOwl },
 
   { id: 'wake', emoji: '☀️', titles: ['Ochtendmeditatie met Aang', 'Wake & Bake', 'Second Breakfast', 'Elevenses', 'Hobbit-ontbijtschema'],
-    desc: '{n}× inchecken tussen 9 en 12 uur ’s ochtends. Collegeklaar.', levels: [1, 5, 10, 25, 50], metric: (s) => s.wakeAndBake },
+    desc: '{n}× inchecken tussen 9 en 2 uur ’s middags. Collegeklaar.', levels: [1, 5, 10, 25, 50], metric: (s) => s.wakeAndBake },
 
   { id: 'weekend', emoji: '🍻', titles: ['Weekendstrijder', 'Zaterdagkoning', 'Ba Sing Se Feestbeest', 'Abel Tesfaye', 'Hymn for the Weekend'],
     desc: '{n} check-ins in het weekend', levels: [10, 25, 50, 100, 200], metric: (s) => s.weekend },
