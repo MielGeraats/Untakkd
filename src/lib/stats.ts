@@ -51,6 +51,11 @@ export function computeStats(checkins: Checkin[], rolledCount: number, game: Gam
   const methods = tally(checkins, methodKey, methodKey)
   const types = tally(checkins, (c) => c.strain?.type ?? null, (c) => c.strain?.type ?? '')
 
+  // the group you smoked with: your tagged mates, as one key (no mates = no crew)
+  const crewed = checkins
+    .map((c) => [...new Set(c.people.filter((p) => p.role === 'buddy').map(personKey))].sort().join('|'))
+    .filter(Boolean)
+
   const hours = checkins.map((c) => {
     const d = new Date(c.created_at)
     return { h: d.getHours(), m: d.getMinutes() }
@@ -67,9 +72,11 @@ export function computeStats(checkins: Checkin[], rolledCount: number, game: Gam
     methodCount,
     photos: checkins.filter((c) => c.photo_path).length,
     withNotes: checkins.filter((c) => c.notes).length,
-    rotations: checkins.filter((c) => c.session_of).length,
+    // every check-in with a crew (the exact group of tagged mates) you already smoked with before
+    rotations: crewed.length - new Set(crewed).size,
     parties: checkins.filter((c) => c.people.filter((p) => p.role === 'buddy').length >= 4).length,
-    loyalty: Math.max(0, ...[...byStrain.values()].map((x) => x.ratings.length)),
+    // every check-in of a strain you'd already checked in before (A 3× + B 13× = 2 + 12 = 14)
+    loyalty: checkins.length - byStrain.size,
     harshCount: ratings.filter((r) => r <= 1).length,
     weekend: when.filter((d) => d.getDay() === 0 || d.getDay() === 6).length,
     mondayMornings: when.filter((d) => d.getDay() === 1 && d.getHours() >= 6 && d.getHours() < 12).length,
@@ -140,7 +147,7 @@ const DEFS: Def[] = [
     desc: '{n} sessies met gezelschap', levels: [5, 10, 25, 50, 100], metric: (s) => s.sessionsWithBuddies },
 
   { id: 'rotation', emoji: '🔄', titles: ['Zit in de Rotation', 'Ridder van de Ronde Tafel', 'Lid van de Gaang','Dom Toretto', 'Never change a Winning Team'],
-    desc: '{n} keer Zelfde rotation', levels: [3, 10, 25, 50, 100], metric: (s) => s.rotations },
+    desc: '{n}× opnieuw met dezelfde crew', levels: [3, 10, 25, 50, 100], metric: (s) => s.rotations },
 
   { id: 'party', emoji: '🎉', titles: ['Vobaas', 'Matrix Grot-Rave' ,'Project X', 'The Hangover', 'Adri Kelder Meubilair'],
     desc: '{n} sessies met 4+ maten', levels: [1, 5, 10, 25, 50], metric: (s) => s.parties },
@@ -155,7 +162,7 @@ const DEFS: Def[] = [
     desc: '{n} verschillende methodes geprobeerd', levels: [2, 4, 6, 8, 10], metric: (s) => s.methods.length },
 
   { id: 'loyal', emoji: '💞', titles: ['Trouwe Partner', 'Momo','Bend The Knee', 'Appa', 'Ned Stark'],
-    desc: '{n}× dezelfde strain', levels: [5, 10, 25, 50, 100], metric: (s) => s.loyalty },
+    desc: '{n}× een strain opnieuw gerookt', levels: [5, 10, 25, 50, 100], metric: (s) => s.loyalty },
 
   { id: 'indica', emoji: '🛋️', titles: ['Indica? In-da-couch!', 'Crush', 'Munchlax', 'Snorlax', 'Mattie op White Woman'],
     desc: '{n} indica check-ins', levels: [5, 10, 25, 50, 100], metric: (s) => s.typeCount('indica') },
