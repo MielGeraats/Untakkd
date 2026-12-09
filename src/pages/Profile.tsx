@@ -362,7 +362,8 @@ function BadgeCard({ b, focus = false, wonLevel = null }: { b: Badge; focus?: bo
   useEffect(() => {
     if (!focus) return
     if (hasLadder) setOpen(true)
-    const t = setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150)
+    // no smooth scroll here: on iOS a smooth scroll while the card opens/pops in dragged the bottom nav up into the page
+    const t = setTimeout(() => ref.current?.scrollIntoView({ block: 'center' }), 150)
     return () => clearTimeout(t)
   }, [focus, hasLadder])
   const wonTitle = wonLevel ? b.ladder.find((l) => l.level === wonLevel)?.title ?? b.name : b.name

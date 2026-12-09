@@ -7,6 +7,22 @@ import { computeBadges, computeStats, specialBadges, type Badge } from './stats'
 import { supabase } from './supabase'
 import type { Profile } from './types'
 
+/**
+ * Bump this whenever badge levels change: everyone's badges get checked once on the next app start,
+ * so levels they now reach show up in Meldingen (and light up the bell) without waiting for a check-in.
+ */
+const BADGE_RULES = 2
+const SYNC_KEY = 'untakkd:badge-rules'
+
+/** Saves badges you reached because the rules changed. Returns true when something new was saved. */
+export async function syncBadgesAfterRuleChange(me: Profile): Promise<boolean> {
+  const key = `${SYNC_KEY}:${me.id}`
+  if (Number(localStorage.getItem(key)) >= BADGE_RULES) return false
+  const fresh = await recordBadges(await myBadges(me))
+  localStorage.setItem(key, String(BADGE_RULES))
+  return fresh.length > 0
+}
+
 /** All your badges right now (check-ins, rolling, De Baapring and the unique ones). */
 export async function myBadges(me: Profile): Promise<Badge[]> {
   const [{ data }, rolled, iso, careers, hos] = await Promise.all([

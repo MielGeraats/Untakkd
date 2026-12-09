@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
-import { BadgeCelebration } from '../components/BadgeCelebration'
+import { BadgeCelebration, type BadgeProgress } from '../components/BadgeCelebration'
 import { CheckinCard } from '../components/CheckinCard'
 import { ChevronLeft } from '../components/Icons'
 import { Empty, Spinner } from '../components/Spinner'
@@ -17,7 +17,10 @@ export function CheckinDetail() {
   const me = useMe()
   const navigate = useNavigate()
   const location = useLocation()
-  const unlocked = ((location.state as { unlocked?: Badge[] } | null)?.unlocked ?? []) // closing clears it, so it shows once
+  // only set right after posting your own check-in; closing clears it, so it shows once
+  const after = location.state as { unlocked?: Badge[]; progress?: BadgeProgress[] } | null
+  const unlocked = after?.unlocked ?? []
+  const progress = after?.progress ?? []
   const [checkin, setCheckin] = useState<Checkin | null | undefined>(undefined)
   const [comments, setComments] = useState<Comment[]>([])
   const [body, setBody] = useState('')
@@ -66,8 +69,8 @@ export function CheckinDetail() {
     <div className="space-y-4">
       <button onClick={() => navigate(-1)} className="btn btn-ghost btn-sm -ml-3"><ChevronLeft className="size-5" /> Terug</button>
 
-      {unlocked.length > 0 && (
-        <BadgeCelebration badges={unlocked} onClose={() => navigate(location.pathname, { replace: true, state: null })} />
+      {(unlocked.length > 0 || progress.length > 0) && (
+        <BadgeCelebration badges={unlocked} progress={progress} onClose={() => navigate(location.pathname, { replace: true, state: null })} />
       )}
 
       <CheckinCard c={checkin} commentCount={comments.length} linkToDetail={false} />

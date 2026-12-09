@@ -125,13 +125,13 @@ const DEFS: Def[] = [
   { id: 'first', emoji: '🌱', titles: ['Eerste Kiemplantje'], desc: 'Je allereerste check-in. Mama is trots.', levels: [1], metric: (s) => s.total },
 
   { id: 'checkins', emoji: '🌿', titles: ['Padawan', 'Jedi Knight', 'Jedi Master', 'Gandalf de Grijze', 'Gandalf de Witte', 'Fillmore', 'Snoop Dogg'],
-    desc: '{n} check-ins', levels: [10, 25, 50, 100, 250, 500, 1000], metric: (s) => s.total },
+    desc: '{n} check-ins', levels: [10, 25, 50, 100, 200, 350, 500], metric: (s) => s.total },
 
   { id: 'strains', emoji: '🧭', titles: ['Hobbit op Avontuur', 'Fellowship-lid', 'Aan de Raad van Elrond', 'In de Bilbo + Gandalf pipe-weed rotatie', 'Treebeard'],
     desc: '{n} verschillende strains', levels: [5, 10, 25, 50, 100], metric: (s) => s.uniqueStrains },
 
-  { id: 'roller', emoji: '🌀', titles: ['Draaitalent', 'Mallorn Blad Master','Bilbo Draaiggins', 'Gamwise Samgee', 'Sauron, Heer der Vloeitjes', 'Celebrimbor de Baapsmid'],
-    desc: '{n} keer de draaier geweest', levels: [5, 10, 25, 50, 100, 250], metric: (s) => s.rolledCount },
+  { id: 'roller', emoji: '🌀', titles: ['Draaitalent', 'Mallorn Blad Master', 'Gamwise Samgee', 'Sauron, Heer der Vloeitjes', 'Celebrimbor de Baapsmid'],
+    desc: '{n} keer de draaier geweest', levels: [5, 10, 25, 50, 100], metric: (s) => s.rolledCount },
 
   { id: 'iso', emoji: '🔄', titles: ['Binnenstebuiten-baas', 'The Upside Down', 'Doctor Strange', 'Inception', 'Draait zelfs z’n sokken inside out'],
     desc: '{n} keer inside out (iso) gedraaid', levels: [1, 5, 10, 25, 50], metric: (s) => s.isoRolled },
@@ -157,10 +157,10 @@ const DEFS: Def[] = [
   { id: 'loyal', emoji: '💞', titles: ['Trouwe Partner', 'Momo','Bend The Knee', 'Appa', 'Ned Stark'],
     desc: '{n}× dezelfde strain', levels: [5, 10, 25, 50, 100], metric: (s) => s.loyalty },
 
-  { id: 'indica', emoji: '🛋️', titles: ['Bankhanger', 'Eén met de Bank', 'Is de bank geworden', 'Crush', 'Snorlax'],
+  { id: 'indica', emoji: '🛋️', titles: ['Indica? In-da-couch!', 'Crush', 'Munchlax', 'Snorlax', 'Mattie op White Woman'],
     desc: '{n} indica check-ins', levels: [5, 10, 25, 50, 100], metric: (s) => s.typeCount('indica') },
 
-  { id: 'sativa', emoji: '⚡', titles: ['Stuiterbal', 'Duracellkonijn', 'The Flash', 'Kachow! ⚡', 'Kachigga! ⚡'],
+  { id: 'sativa', emoji: '⚡', titles: ['SatiVO', 'William Sativa', 'The Flash', 'Kachow! ⚡', 'Kachigga! ⚡'],
     desc: '{n} sativa check-ins', levels: [5, 10, 25, 50, 100], metric: (s) => s.typeCount('sativa') },
 
   { id: 'hybrid', emoji: '🧬', titles: ['Hannah Montana', 'Dr. Jekyll & Mr. Hyde','Bruce Banner & De Hulk', 'Anakin én Vader', 'In de Avatar State'],
@@ -172,22 +172,22 @@ const DEFS: Def[] = [
   { id: 'ringbaap', emoji: '💍', titles: ['Ringdrager', 'Frodo Baapins', 'Fellowship of the Ringbaap', 'Lord of the Ringbaaps', 'Avatarbaap'],
     desc: '{n} ringbaaps', levels: [1, 5, 10, 25, 50], metric: (s) => s.methodCount('ringbaap') },
 
-  { id: 'edible', emoji: '🍪', titles: ['Koekiemonster', 'Sokka op Cactussap', 'Lembas Brood Chapper', 'Space Chef', 'Waar is mijn lichaam?'],
-    desc: '{n} spacecakes', levels: [3, 10, 25, 50, 100], metric: (s) => s.methodCount('edible') },
+  { id: 'edible', emoji: '🍪', titles: ['Koekiemonster', 'Sokka op Cactussap', 'Lembas Brood Chapper', 'Space Chef', 'Where is My Mind?'],
+    desc: '{n} spacecakes', levels: [1, 3, 5, 10, 25], metric: (s) => s.methodCount('edible') },
 
-  { id: 'gummy', emoji: '🍬', titles: ['Snoepkont', 'Gummybeer', 'Augustus Gloop', 'Haribo-sponsor', 'Willy Wonka'],
-    desc: '{n} gummies', levels: [3, 10, 25, 50, 100], metric: (s) => s.methodCount('gummy') },
+  { id: 'gummy', emoji: '🍬', titles: ['Gummybeer', 'Pathé Abonnement?', 'Saskia', 'Augustus Gloop', 'Willy Wonka'],
+    desc: '{n} gummies', levels: [1, 3, 5, 10, 25], metric: (s) => s.methodCount('gummy') },
 
-  { id: 'topshelf', emoji: '⭐', titles: ['Bovenste Plank', 'Altijd Bomba', 'Connoisseur', '@jeanjacques.baap', 'Anton Ego'],
-    desc: '{n}× de volle 5 sterren gegeven', levels: [1, 5, 10, 25, 50], metric: (s) => s.fiveStars },
+  { id: 'topshelf', emoji: '⭐', titles: ['Funs', 'Altijd Bomba', 'Connoisseur', '@jeanjacques.baap', 'Anton Ego'],
+    desc: '{n}× de volle 5 sterren gegeven', levels: [1, 3, 5, 10, 25], metric: (s) => s.fiveStars },
 
   { id: 'critic', emoji: '🧐', titles: ['You Shall Not Pass', 'Azula', 'Gordon Ramsay', 'Simon Cowell', 'POV: De Falstaff Keuken in 2026'],
-    desc: '{n}× 1 ster of minder gegeven. Au.', levels: [1, 3, 5, 10, 20], metric: (s) => s.harshCount },
+    desc: '{n}× 1 ster of minder gegeven. Au.', levels: [1, 3, 5, 10, 25], metric: (s) => s.harshCount },
 
   { id: 'photo', emoji: '📸', titles: ['Paparazzi', 'Picca met Vicca?', 'Jimmy Olsen', 'Peter Parker', 'Spider Man'],
     desc: '{n} check-ins met foto', levels: [5, 10, 25, 50, 100], metric: (s) => s.photos },
 
-  { id: 'notes', emoji: '✍️', titles: ['Lief Dagboek', 'Geronimo Stilton', 'Tom Riddle', 'Anne Frank', 'Wan Shi Tong'],
+  { id: 'notes', emoji: '✍️', titles: ['Het Leven van een Loser', 'Geronimo Stilton', 'Tom Riddle', 'Anne Frank', 'Wan Shi Tong'],
     desc: '{n} check-ins met notities', levels: [5, 10, 25, 50, 100], metric: (s) => s.withNotes },
 
   { id: '420', emoji: '🕓', titles: ['Blaze It', 'Klokkenluider', 'Leeft op 4:20-tijd', '42: The Answer', 'Nice.'],
@@ -200,7 +200,7 @@ const DEFS: Def[] = [
     desc: '{n}× inchecken tussen 9 en 2 uur ’s middags. Collegeklaar.', levels: [1, 5, 10, 25, 50], metric: (s) => s.wakeAndBake },
 
   { id: 'weekend', emoji: '🍻', titles: ['Weekendstrijder', 'Zaterdagkoning', 'Ba Sing Se Feestbeest', 'Abel Tesfaye', 'Hymn for the Weekend'],
-    desc: '{n} check-ins in het weekend', levels: [10, 25, 50, 100, 200], metric: (s) => s.weekend },
+    desc: '{n} check-ins in het weekend', levels: [5, 10, 25, 50, 100], metric: (s) => s.weekend },
 
   // De Baapring
   { id: 'ring-games', emoji: '💍', titles: ['In de Ban van de Ring','Ringdrager', 'Ringmeester', 'Heer van de Ring', 'Sauron'],
@@ -210,23 +210,27 @@ const DEFS: Def[] = [
     desc: '{n} palindromen in De Baapring', levels: [1, 5, 10, 25, 50], metric: (s) => s.game.palindromen },
 
   { id: 'ring-bouncers', emoji: '🔁', titles: ['Bouncer-baas', 'Boemerang', 'Jojo', 'Sokka', 'Sokka’s Boomerang Komt Altijd Terug'],
-    desc: '{n} bouncers in De Baapring', levels: [5, 25, 50, 100, 200], metric: (s) => s.game.bouncers },
+    desc: '{n} bouncers in De Baapring', levels: [1, 5, 10, 25, 50], metric: (s) => s.game.bouncers },
 
   { id: 'ring-poffen', emoji: '💨', titles: ['Airbender', 'Poffer', 'Stoomlocomotief', 'Longen van Staal', 'Smaug-adem', 'Avatar Aang'],
-    desc: '{n} poffen in De Baapring', levels: [10, 25, 100, 250, 500, 1000], metric: (s) => s.game.poffen },
+    desc: '{n} poffen in De Baapring', levels: [5, 10, 25, 50, 100], metric: (s) => s.game.poffen },
 
   { id: 'ring-jilla', emoji: '👮', titles: ['Jilla-magneet', 'Azkaban-gast', 'Vaste Klant bij de Jilla', 'The Boiling Rock', 'Michael Scofield'],
-    desc: '{n} keer Jilla. Trots op?', levels: [5, 25, 50, 100, 200], metric: (s) => s.game.jillas },
+    desc: '{n} keer Jilla. Trots op?', levels: [1, 5, 10, 25, 50], metric: (s) => s.game.jillas },
 
   // Hit or Stand
-  { id: 'hos-streak', emoji: '🔥', titles: ['Gelukkige Gok', 'Kaartenteller', 'Rain Man', 'Casinoverbod', '21 (de film)'],
+  { id: 'hos-streak', emoji: '🔥', titles: ['Lucky Bastard', 'Kaartenteller', 'Rain Man', 'Casinoverbod', '21'],
     desc: 'Reeks van {n} goed in Hit or Stand', levels: [5, 10, 20, 35, 50], metric: (s) => s.hos.best_streak },
+
   { id: 'hos-right', emoji: '🃏', titles: ['Boekjeslezer', 'Croupier-stagiair', 'Pitboss', 'Danny Ocean', 'Het Huis van Zwart en Rood'],
-    desc: '{n} handen goed in Hit or Stand', levels: [25, 100, 250, 500, 1000], metric: (s) => s.hos.right_answers },
+    desc: '{n} handen goed in Hit or Stand', levels: [5, 10, 25, 50, 100], metric: (s) => s.hos.right_answers },
+
   { id: 'hos-pro', emoji: '🎩', titles: ['Poker Face', 'Kevin Spacey', 'Casino Royale', 'Le Chiffre', 'Bond, James Bond'],
-    desc: '{n} Pro-handen goed', levels: [10, 50, 150, 300, 500], metric: (s) => s.hos.pro_right },
+    desc: '{n} Pro-handen goed', levels: [5, 10, 25, 50, 100], metric: (s) => s.hos.pro_right },
+
   { id: 'hos-blackjack', emoji: '🎰', titles: ['Natural', 'Jackpot', 'Pai Sho-meester', 'Lucky Luke', 'Conor McGregor made us Rich!'],
-    desc: '{n} keer blackjack', levels: [1, 5, 20, 50, 100], metric: (s) => s.hos.blackjacks },
+    desc: '{n} keer blackjack', levels: [1, 5, 10, 25, 50], metric: (s) => s.hos.blackjacks },
+    
   // Tak Tokens
   { id: 'hos-rich', emoji: '💰', titles: ['Kleine Garnaal', 'Scrooge McDuck', 'Gringotts-kluis', 'Smaug op z’n Goudberg', 'Koning Bumi'],
     desc: 'Ooit {n} Tak Tokens gehad', levels: [2500, 5000, 10000, 25000, 50000], metric: (s) => (s.hos.peak ?? 0) },

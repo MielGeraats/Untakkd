@@ -18,6 +18,8 @@ export type Update = {
 }
 
 export const UPDATES: Update[] = [
+  { id: 20, date: '2026-12-09', emoji: '🏅', title: 'Badge-update: gefeliciteerd, amice!', text: 'Alle badges kregen nieuwe namen en lagere levels. Grote kans dat je er net een paar levels bij hebt gekregen: gefeliciteerd met je nieuwe badges, amice! 🎉 Check je meldingen of je profiel.', link: '/u/' },
+  { id: 19, date: '2026-12-09', emoji: '📈', title: 'Badge-voortgang na elke check-in', text: 'Geen nieuwe badge? Je ziet nu toch meteen hoe dicht je bij je volgende levels bent gekomen.', link: '/checkin/new' },
   { id: 18, date: '2026-11-30', emoji: '💍', title: 'Ringbaap: gedraaid of voorie', text: 'Kies Ringbaap en daarna of ’ie gedraaid is (normaal of iso, met draaier) of een voorie. Telt allemaal mee in je stats, plus een nieuwe badge: Frodo Baapins.', link: '/checkin/new' },
   { id: 17, date: '2026-11-30', emoji: '🎁', title: 'Untakkd Wrapped', text: 'Je jaar als story: top-strains, favoriete plek, blowmaatje, hoe vaak je draaide en je blowtype. Deel ’m als plaatje!', link: '/wrapped', visible: canSeeWrapped },
   { id: 16, date: '2026-11-30', emoji: 'TOKEN', title: 'Tak Tokens', text: 'Zet in bij Hit or Stand. Verdien tokens met check-ins, badges en De Baapring, haal je dagelijkse toelage op, en blut? Better Call Saul.', link: '/hitorstand', visible: canSeeHitOrStand },

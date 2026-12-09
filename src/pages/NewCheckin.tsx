@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
+import type { BadgeProgress } from '../components/BadgeCelebration'
 import { ErrorBox } from '../components/BugNote'
 import { CameraIcon, XIcon } from '../components/Icons'
 import { PeoplePicker, type PersonPick } from '../components/PeoplePicker'
@@ -37,6 +38,9 @@ function placeOptions(rows: { user_id: string; place: string | null }[], me: str
   ]
 }
 
+/** The fields "zelfde als net" fills in (and puts back on undo). */
+type Snapshot = { smokedAt: string; boughtAt: string; method: Method; ringKind: 'joint' | 'voorie'; buddies: PersonPick[] }
+
 const pickKey = (p: PersonPick) => (p.user ? `u:${p.user.id}` : `n:${(p.name ?? '').trim().toLowerCase()}`)
 const toPick = (p: CheckinPerson): PersonPick =>
   p.user_id ? { user: p.profile ?? ({ id: p.user_id, username: null, display_name: '?' } as Profile) } : { name: p.name ?? '' }
@@ -67,6 +71,8 @@ export function NewCheckin() {
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId))
   const [join, setJoin] = useState<Checkin | null>(null)
   const [recent, setRecent] = useState<Checkin[]>([])
+  const [mineRecent, setMineRecent] = useState<Checkin[]>([]) // your own check-ins of the last 12 hours, newest first
+  const [filled, setFilled] = useState<{ from: number; prev: Snapshot } | null>(null) // "zelfde als net" was tapped (for undo)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [bugError, setBugError] = useState(false) // false for "pick a strain first"-type hints
@@ -108,16 +114,38 @@ export function NewCheckin() {
   }, [editId, me.id, navigate])
 
   // Friends' check-ins from the last 3 hours, one per session, to join.
+  // Rotations you already checked in to are left out. Also keeps your own recent check-ins for "zelfde als net".
   useEffect(() => {
     if (editId) return
-    const since = new Date(Date.now() - 3 * 3600_000).toISOString()
-    supabase.from('checkins').select(CHECKIN_SELECT).neq('user_id', me.id).gte('created_at', since)
-      .order('created_at', { ascending: false }).limit(20)
-      .then(({ data }) => {
-        const seen = new Set<number>()
-        setRecent((data ?? []).map(normalizeCheckin).filter((c) => !seen.has(sessionKey(c)) && seen.add(sessionKey(c))).slice(0, 4))
-      })
+    const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+    Promise.all([
+      supabase.from('checkins').select(CHECKIN_SELECT).neq('user_id', me.id).gte('created_at', ago(3))
+        .order('created_at', { ascending: false }).limit(30),
+      supabase.from('checkins').select(CHECKIN_SELECT).eq('user_id', me.id).gte('created_at', ago(12))
+        .order('created_at', { ascending: false }).limit(30),
+    ]).then(([theirs, mine]) => {
+      const own = (mine.data ?? []).map(normalizeCheckin)
+      const seen = new Set(own.map(sessionKey)) // you're already in these
+      setMineRecent(own)
+      setRecent((theirs.data ?? []).map(normalizeCheckin).filter((c) => !seen.has(sessionKey(c)) && seen.add(sessionKey(c))).slice(0, 4))
+    })
   }, [editId, me.id])
+
+  // Same strain as one you checked in earlier today? Offer to copy where you are, the shop, how and with whom.
+  const again = !editId && !join && strain ? mineRecent.find((c) => c.strain_id === strain.id) ?? null : null
+  const snapshot = (): Snapshot => ({ smokedAt, boughtAt, method, ringKind, buddies })
+  const fromCheckin = (c: Checkin): Snapshot => ({
+    smokedAt: c.smoked_at ?? '', boughtAt: c.bought_at ?? '',
+    method: isRingbaap(c) ? 'ringbaap' : c.method, ringKind: c.method === 'voorie' ? 'voorie' : 'joint',
+    buddies: c.people.filter((p) => p.role === 'buddy').map(toPick),
+  })
+  const restore = (x: Snapshot) => {
+    setSmokedAt(x.smokedAt); setBoughtAt(x.boughtAt); setMethod(x.method); setRingKind(x.ringKind); setBuddies(x.buddies)
+  }
+  const againFill = again ? fromCheckin(again) : null
+  // only worth offering when it would actually change something
+  const againDiffers = againFill !== null && (againFill.smokedAt !== smokedAt || againFill.boughtAt !== boughtAt || againFill.method !== method
+    || againFill.buddies.map(pickKey).sort().join() !== buddies.map(pickKey).sort().join())
 
   // Joining copies the session's details. People you're not friends with become plain names,
   // because you can only tag your own friends.
@@ -235,11 +263,16 @@ export function NewCheckin() {
       const after = computeBadges(computeStats(all, rolledAfter, undefined, isoAfter))
       // New badges and level-ups.
       const unlocked = after.filter((b) => b.level > (before.find((x) => x.id === b.id)?.level ?? 0))
+      // Badges that moved closer to their next level (so there's always something to see), closest first.
+      const progress: BadgeProgress[] = after
+        .map((b) => ({ badge: b, prev: before.find((x) => x.id === b.id)?.current ?? 0 }))
+        .filter(({ badge, prev }) => badge.next !== null && badge.current > prev && !unlocked.some((u) => u.id === badge.id))
+        .sort((a, b) => b.badge.current / b.badge.next! - a.badge.current / a.badge.next!)
 
       // save them for Meldingen (in the background; the celebration screen doesn't wait for this)
       myBadges(me).then((b) => recordBadges(b, new Set(unlocked.map((u) => u.id)), created.id)).catch(() => {})
 
-      navigate(`/checkin/${created.id}`, { replace: true, state: { unlocked } })
+      navigate(`/checkin/${created.id}`, { replace: true, state: { unlocked, progress } })
     } catch (err) {
       // Supabase errors are plain objects with a message, not Error instances, so check for both.
       const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : ''
@@ -284,6 +317,26 @@ export function NewCheckin() {
       <section>
         <label className="label">Wat rook je?</label>
         <StrainPicker value={strain} onChange={setStrain} />
+        {again && filled?.from === again.id ? (
+          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-leaf-100 px-3 py-2 text-sm">
+            <span className="flex-1 font-bold text-leaf-800">✓ Ingevuld zoals je vorige {again.strain.name}</span>
+            <button type="button" className="text-xs font-bold text-leaf-700 underline" onClick={() => { restore(filled.prev); setFilled(null) }}>Ongedaan</button>
+          </div>
+        ) : again && againFill && againDiffers && (
+          <button type="button" onClick={() => { setFilled({ from: again.id, prev: snapshot() }); restore(againFill) }}
+            className="mt-2 flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-leaf-300 bg-white/70 p-3 text-left transition active:scale-[0.98]">
+            <span className="text-2xl">🔁</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-black">Nog eentje? Zelfde als {timeAgo(again.created_at)}</span>
+              <span className="block truncate text-xs text-leaf-800/60">
+                {[again.smoked_at && `📍 ${again.smoked_at}`, again.bought_at && `🛒 ${again.bought_at}`,
+                  againFill.buddies.length > 0 && `👥 ${againFill.buddies.length} ${againFill.buddies.length === 1 ? 'maat' : 'maten'}`]
+                  .filter(Boolean).join(' · ') || 'Zelfde manier van roken'}
+              </span>
+            </span>
+            <span className="shrink-0 rounded-full bg-leaf-600 px-3 py-1.5 text-xs font-black text-white">Invullen</span>
+          </button>
+        )}
       </section>
 
       <section>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe } from '../lib/auth'
 import { visibleGames } from '../lib/games'
+import { syncBadgesAfterRuleChange } from '../lib/badgeEvents'
 import { countNew } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import { Avatar } from './Avatar'
@@ -13,6 +14,7 @@ export function Layout() {
   const [requests, setRequests] = useState(0)
   const [tags, setTags] = useState(0)
   const [invites, setInvites] = useState(0)
+  const [badgeSync, setBadgeSync] = useState(0) // bumps when new badge levels were saved, to recount the bell
 
   useEffect(() => {
     supabase.from('friendships').select('id', { count: 'exact', head: true })
@@ -29,13 +31,19 @@ export function Layout() {
       .then(({ count }) => setInvites(count ?? 0))
   }, [me.id, pathname])
 
+  // Badge levels changed? Save what you now reach, once (shows in Meldingen).
+  useEffect(() => {
+    syncBadgesAfterRuleChange(me).then((n) => { if (n) setBadgeSync((x) => x + 1) }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.id])
+
   // Everything new since you last opened Meldingen (tags, 🔥, comments, rotations, friend requests).
   useEffect(() => {
     if (!me.notifications_seen_at) return setTags(0)
     let stale = false
     countNew(me.id, me.notifications_seen_at).then((n) => { if (!stale) setTags(n) }).catch(() => {})
     return () => { stale = true }
-  }, [me.id, me.notifications_seen_at, pathname])
+  }, [me.id, me.notifications_seen_at, pathname, badgeSync])
 
   useEffect(() => window.scrollTo(0, 0), [pathname])
 
@@ -44,7 +52,7 @@ export function Layout() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-leaf-100/80 bg-leaf-50/80 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
+      <header className="sticky top-0 z-30 transform-gpu border-b border-leaf-100/80 bg-leaf-50/80 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
         <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2">
             <LeafIcon className="size-7 text-leaf-600" />
@@ -76,7 +84,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-leaf-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
+      <nav className="fixed inset-x-0 bottom-0 z-30 transform-gpu border-t border-leaf-100 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
         <div className="mx-auto flex max-w-lg items-end px-2">
           <NavLink to="/" end className={tab}><HomeIcon className="size-6" />Feed</NavLink>
           <NavLink to="/strains" className={tab}><LeafIcon className="size-6" />Strains</NavLink>
